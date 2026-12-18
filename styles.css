@@ -361,3 +361,27 @@ body.dark .brand h1,body.dark-mode .brand h1{color:#e8eefc}
   .chip{border-radius:999px !important;padding:10px 14px !important}
   .kpi{border-radius:20px !important}
 }
+/* نفس ديزاين Eduneers Tools */
+:root{--bg:#0c1118;--panel:#141c27;--line:#263449;--text:#e9eff5;--muted:#a9bccf;
+  --faint:#8299ae;--amber:#ffb020;--blue:#4cc3ff;--green:#2fd08c;--red:#ff6b6b;
+  --radius:18px;--shadow:0 18px 44px rgba(0,0,0,.38)}
+body.dark,body.dark-mode{background:var(--bg) !important;color:var(--text) !important}
+body.dark .card,body.dark-mode .card{background:var(--panel) !important;
+  border:1px solid var(--line) !important;border-radius:var(--radius) !important;
+  box-shadow:var(--shadow);color:var(--text) !important}
+body.dark .topbar,body.dark-mode .topbar{background:#0f1622 !important;
+  border-bottom:1px solid var(--line) !important}
+body.dark .hint,body.dark-mode .hint{color:var(--muted) !important}
+body.dark input,body.dark select,body.dark textarea,
+body.dark-mode input,body.dark-mode select,body.dark-mode textarea{
+  background:#0c1118 !important;border:1px solid var(--line) !important;color:var(--text) !important;
+  border-radius:14px !important}
+body.dark .btn.primary,body.dark-mode .btn.primary{
+  background:linear-gradient(135deg,var(--amber),#ff8a00) !important;color:#241a02 !important}
+body.dark .tab-item.active,body.dark .top-tab.active,body.dark .tab.active,
+body.dark-mode .tab-item.active,body.dark-mode .top-tab.active,body.dark-mode .tab.active{
+  background:linear-gradient(135deg,var(--amber),#ff8a00) !important;color:#241a02 !important}
+body.dark .chip.active,body.dark-mode .chip.active{
+  background:var(--amber) !important;color:#241a02 !important}
+body.dark .logo,body.dark-mode .logo{background:linear-gradient(135deg,var(--amber),#ff8a00) !important;color:#241a02}
+body.dark a,body.dark-mode a{color:var(--blue)}
