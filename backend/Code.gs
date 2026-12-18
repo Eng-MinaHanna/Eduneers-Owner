@@ -751,6 +751,8 @@ function actionMarkAttendance_(actor, body) {
   }
   var name = sh.getRange(row, 1).getValue();
   sh.getRange(ATTENDANCE_TASK_COLS[task] + (row + 1)).setValue(present ? 15 : 0);
+  // الـAttitude يتسجل مع الحضور: الحاضر ياخد 5 والغائب 0
+  sh.getRange(ATTENDANCE_TASK_COLS[task] + (row + 3)).setValue(present ? 5 : 0);
   audit_(actor.email, 'markAttendance', code,
     'Group ' + letter + ' Task ' + task + (present ? ' حاضر' : ' غائب'));
   return { ok: true, code: code, name: name, task: task, present: present, group: letter };
