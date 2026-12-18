@@ -172,6 +172,7 @@ function doPost(e) {
       case 'listNotifications': result = actionListNotifications_(actor); break;
       case 'markNotificationsRead': result = actionMarkNotificationsRead_(actor); break;
       case 'markAttendance': result = actionMarkAttendance_(actor, body); break;
+      case 'attendanceStats': result = actionAttendanceStats_(actor, body); break;
       case 'bulkSet': result = actionBulkSet_(actor, body); break;
       case 'bulkSetValues': result = actionBulkSetValues_(actor, body); break;
       case 'postAnnouncement': result = actionPostAnnouncement_(actor, body); break;
@@ -822,6 +823,34 @@ function actionListAnnouncements_() {
     .filter(function (r) { return r.status === 'active'; })
     .slice(-10).reverse()
     .map(function (r) { return { message: r.message, createdBy: r.createdBy, createdAt: r.createdAt }; }) };
+}
+function actionAttendanceStats_(actor, body) {
+  var letter = isAdmin_(actor)
+    ? String(body.letter || body.group || actor.group || '').trim().toUpperCase()
+    : String(actor.group || '').trim().toUpperCase();
+  var task = Number(body.task);
+  if (GROUP_LETTERS.indexOf(letter) === -1) return { ok: false, error: 'invalid', message: 'مش مسند ليك جروب.' };
+  if (!(task >= 1 && task <= 17)) return { ok: false, error: 'invalid', message: 'اختار التاسك الأول.' };
+  var group = findGroup_(letter);
+  if (!group || !group.sheetId) return { ok: false, error: 'no_sheet', message: 'شيت الجروب لسه مش مربوط.' };
+  var sh = SpreadsheetApp.openById(group.sheetId).getSheetByName('grade sheet');
+  if (!sh) return { ok: false, error: 'no_sheet', message: 'تاب grade sheet مش موجود في شيت الجروب.' };
+  var lastRow = Math.max(3, sh.getLastRow());
+  var names = sh.getRange('A3:A' + lastRow).getValues();
+  var codes = sh.getRange('B3:B' + lastRow).getValues();
+  var att = sh.getRange(ATTENDANCE_TASK_COLS[task] + '3:' + ATTENDANCE_TASK_COLS[task] + lastRow).getValues();
+  var students = [];
+  for (var i = 0; i < codes.length; i += 7) {
+    var code = String(codes[i][0] || '').trim().toUpperCase();
+    if (!/^[A-Z]\d+EDUR\d+$/.test(code)) continue;
+    var raw = att[i + 1] ? att[i + 1][0] : '';
+    students.push({ code: code, name: names[i][0], attendance: raw === '' ? null : Number(raw) });
+  }
+  var recorded = students.filter(function (x) { return x.attendance !== null; });
+  var present = recorded.filter(function (x) { return x.attendance > 0; }).length;
+  return { ok: true, group: letter, task: task, total: students.length,
+    recorded: recorded.length, present: present, absent: recorded.length - present,
+    students: students };
 }
 function actionMarkAttendance_(actor, body) {
   var letter = isAdmin_(actor)
