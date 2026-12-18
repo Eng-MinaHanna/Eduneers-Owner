@@ -15,7 +15,7 @@ const IDTOKEN_KEY = "eduneers_id_token_fallback";
 const CACHE_KEY = "eduneers_dashboard_cache";
 
 const $ = (id) => document.getElementById(id);
-const state = { idToken: null, sessionToken: null, me: null, users: [], groups: [] };
+const state = { idToken: null, sessionToken: null, me: null, users: [], groups: [], onlineTasks: [], cancelledTasks: [] };
 
 /* الجلسة بتفضل محفوظة في المتصفح لحد تسجيل الخروج اليدوي.
    الـID token بتاع جوجل بينتهي بعد ساعة، فهو للبداية بس؛ اللي بيكمل
@@ -161,6 +161,8 @@ function initGoogleButton() {
 
 function handleMe(data, opts = {}) {
   state.me = data.user;
+  if (Array.isArray(data.onlineTasks)) state.onlineTasks = data.onlineTasks;
+  if (Array.isArray(data.cancelledTasks)) state.cancelledTasks = data.cancelledTasks;
   $("loginStatus").hidden = true;
   saveCache();
   if (!ADMIN_ROLES.includes(state.me.role)) {
@@ -330,6 +332,9 @@ $("refreshBtn").addEventListener("click", loadAll);
 
 /* ---------- تبويبات ---------- */
 function setTab(which) {
+  $("tabMonitor").classList.toggle("active", which === "monitor");
+  $("monitorPane").hidden = which !== "monitor";
+  if (which === "monitor") renderMonitor();
   $("tabUsers").classList.toggle("active", which === "users");
   $("tabGroups").classList.toggle("active", which === "groups");
   $("tabAudit").classList.toggle("active", which === "audit");
@@ -338,6 +343,7 @@ function setTab(which) {
   $("usersPane").hidden = which !== "users";
   $("groupsPane").hidden = which !== "groups";
 }
+$("tabMonitor").addEventListener("click", () => setTab("monitor"));
 $("tabUsers").addEventListener("click", () => setTab("users"));
 $("tabGroups").addEventListener("click", () => setTab("groups"));
 $("tabAudit").addEventListener("click", () => setTab("audit"));
@@ -458,6 +464,48 @@ function sortUsers(list) {
   });
 }
 
+function renderMonitor() {
+  const users = state.users || [], groups = state.groups || [];
+  const active = users.filter((u) => u.status === "active");
+  const linked = groups.filter((g) => g.sheetId);
+  const coordinators = active.filter((u) => u.role === "Coordinator").length;
+  const cadres = active.filter((u) => u.role === "Cadre").length;
+  const kpi = (v, label, icon, cls) =>
+    `<div class="kpi ${cls}"><span>${label}</span><b>${v}</b><i>${icon}</i></div>`;
+  $("kpiGrid").innerHTML =
+    kpi(active.length, "مستخدم نشط", "👥", "kpi-blue") +
+    kpi(linked.length + " / " + groups.length, "جروب مربوط بشيت", "🔗", "kpi-green") +
+    kpi(coordinators, "كوردينيتور", "🧭", "kpi-pink") +
+    kpi(cadres, "كادر", "✅", "kpi-cyan");
+  $("taskFlags").innerHTML =
+    '<p class="flag-line">🌐 محاضرات أونلاين: <b>' +
+    (state.onlineTasks.length ? state.onlineTasks.map((t) => "Task " + t).join("، ") : "مفيش") + "</b></p>" +
+    '<p class="flag-line">🚫 تاسكات ملغية: <b>' +
+    (state.cancelledTasks.length ? state.cancelledTasks.map((t) => "Task " + t).join("، ") : "مفيش") + "</b></p>";
+  const roles = ["Owner", "CO-Founder", "Team Manager", "Cadre Manager", "Coordinator", "Cadre"];
+  const colors = ["#4f46e5", "#7c3aed", "#0ea5a4", "#f59e0b", "#16a34a", "#ec4899"];
+  const counts = roles.map((r) => active.filter((u) => u.role === r).length);
+  const total = Math.max(1, active.length);
+  $("roleChart").innerHTML =
+    '<div class="level-count">عدد المستخدمين النشطين <b>' + active.length + "</b></div>" +
+    '<div class="stacked-bar">' + roles.map((r, i) => counts[i]
+      ? `<div style="width:${100 * counts[i] / total}%;background:${colors[i]}" title="${r}: ${counts[i]}"></div>` : "").join("") + "</div>" +
+    '<div class="level-legend">' + roles.map((r, i) =>
+      `<span><i style="background:${colors[i]}"></i>${r} <b>${counts[i]}</b></span>`).join("") + "</div>";
+  $("groupsChart").innerHTML = groups.map((g) =>
+    `<div class="bar-row"><span>Group ${g.letter}</span>
+       <div class="bar-track"><div class="bar-fill ${g.sheetId ? "good" : "fail"}"
+         style="width:${g.sheetId ? 100 : 4}%"></div></div>
+       <span>${g.sheetId ? "✓" : "—"}</span></div>`).join("");
+  if (state.me && state.me.role === "Owner") {
+    api("listAudit").then((out) => {
+      $("recentAudit").innerHTML = (out.audit || []).slice(0, 8).map((r) =>
+        '<div class="audit-row"><b>' + r.action + "</b> · " + (r.details || r.target || "") +
+        '<div class="hint">' + r.actorEmail + "</div></div>").join("")
+        || '<p class="hint">السجل فاضي.</p>';
+    }).catch(() => { $("recentAudit").innerHTML = '<p class="hint">مش قادر أجيب السجل دلوقتي.</p>'; });
+  }
+}
 function renderUsers() {
   $("tabAudit").hidden = !(state.me && state.me.role === "Owner");
   const q = $("userSearch").value.trim().toLowerCase();

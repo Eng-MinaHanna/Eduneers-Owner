@@ -67,7 +67,8 @@
   <section id="appView" hidden>
     <div class="toolbar card">
       <div class="tabs" role="tablist">
-        <button id="tabUsers" class="tab active" type="button">المستخدمين</button>
+        <button id="tabMonitor" class="tab active" type="button">📈 لوحة المتابعة</button>
+        <button id="tabUsers" class="tab" type="button">المستخدمين</button>
         <button id="tabGroups" class="tab" type="button">الجروبات A-Z</button>
         <button id="tabAudit" class="tab" type="button" hidden>سجل التعديلات</button>
       </div>
@@ -77,8 +78,41 @@
     <p id="appError" class="error card" hidden></p>
     <p id="appOk" class="ok card" hidden></p>
 
+    <!-- لوحة المتابعة -->
+    <div id="monitorPane">
+      <div class="dash-top">
+        <div class="card">
+          <h2 class="dash-title">نظرة عامة</h2>
+          <div id="kpiGrid" class="kpi-grid"></div>
+        </div>
+        <div class="card">
+          <h2 class="dash-title">حالة المحاضرات والتاسكات</h2>
+          <div id="taskFlags"></div>
+          <h2 class="dash-title" style="margin-top:20px">روابط المنظومة</h2>
+          <div class="setup-actions">
+            <a class="btn" href="https://eng-minahanna.github.io/Eduneers-Grades/" target="_blank" rel="noopener">📊 موقع الدرجات</a>
+            <a class="btn" href="https://eng-minahanna.github.io/Eduneers-Attendance/" target="_blank" rel="noopener">✅ موقع الحضور</a>
+          </div>
+        </div>
+      </div>
+      <div class="dash-mid">
+        <div class="card">
+          <h2 class="dash-title">المستخدمين حسب الدور</h2>
+          <div id="roleChart"></div>
+        </div>
+        <div class="card">
+          <h2 class="dash-title">الجروبات المربوطة بشيتات</h2>
+          <div id="groupsChart"></div>
+        </div>
+        <div class="card">
+          <h2 class="dash-title">آخر الحركات</h2>
+          <div id="recentAudit"><p class="hint">للمالك بس.</p></div>
+        </div>
+      </div>
+    </div>
+
     <!-- المستخدمين -->
-    <div id="usersPane">
+    <div id="usersPane" hidden>
       <div class="card">
         <div class="pane-head">
           <h2>المستخدمين <span id="usersCount" class="count"></span></h2>
