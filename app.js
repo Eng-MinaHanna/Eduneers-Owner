@@ -251,10 +251,22 @@ function escapeHtml(s) {
     ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
 }
 
+const ROLE_ORDER = { "Owner": 0, "CO-Founder": 1, "Team Manager": 2, "Cadre Manager": 3, "Coordinator": 4, "Cadre": 5 };
+
+function sortUsers(list) {
+  return list.slice().sort((a, b) => {
+    const ra = ROLE_ORDER[a.role] ?? 99, rb = ROLE_ORDER[b.role] ?? 99;
+    if (ra !== rb) return ra - rb;
+    const ga = a.group || "ZZ", gb = b.group || "ZZ";
+    if (ga !== gb) return ga < gb ? -1 : 1;
+    return String(a.name || "").localeCompare(String(b.name || ""), "ar");
+  });
+}
+
 function renderUsers() {
   const q = $("userSearch").value.trim().toLowerCase();
-  const list = state.users.filter((u) =>
-    !q || [u.name, u.email, u.role, "group " + u.group].join(" ").toLowerCase().includes(q));
+  const list = sortUsers(state.users.filter((u) =>
+    !q || [u.name, u.email, u.role, "group " + u.group].join(" ").toLowerCase().includes(q)));
   $("usersCount").textContent = `(${state.users.length})`;
   $("usersEmpty").hidden = list.length > 0;
 
