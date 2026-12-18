@@ -659,3 +659,18 @@ async function saveRound(card) {
 /* ---------- البداية ---------- */
 if (backendUrl()) restoreOrLogin();
 else openSetup();
+
+/* قائمة المنصة الجانبية */
+const menuBtn = document.getElementById('menuBtn');
+if (menuBtn) {
+  menuBtn.onclick = () => {
+    document.getElementById('sidebar').hidden = false;
+    document.getElementById('sidebarOverlay').hidden = false;
+  };
+const closeSidebar = () => {
+    document.getElementById('sidebar').hidden = true;
+    document.getElementById('sidebarOverlay').hidden = true;
+  };
+  document.getElementById('sidebarClose').onclick = closeSidebar;
+  document.getElementById('sidebarOverlay').onclick = closeSidebar;
+}

@@ -22,12 +22,33 @@
   </div>
   <div class="top-actions">
     <span id="userBadge" class="user-badge" hidden></span>
+    <button id="menuBtn" class="btn ghost" type="button">☰</button>
     <button id="settingsBtn" class="btn ghost" type="button" title="إعدادات الـBackend">⚙️</button>
     <button id="themeBtn" class="btn ghost" type="button" title="الوضع الليلي">🌙</button>
     <button id="logoutBtn" class="btn ghost" type="button" hidden>خروج</button>
   </div>
 </header>
 
+<div id="sidebarOverlay" class="sidebar-overlay" hidden></div>
+<aside id="sidebar" class="sidebar" hidden>
+  <button id="sidebarClose" class="close-btn" type="button">×</button>
+  <div class="side-head"><div class="side-title">Eduneers System</div></div>
+  <div class="side-section" style="--sec:#00d2ff">
+    <div class="side-section-title">📷 قسم الحضور</div>
+    <a href="https://eng-minahanna.github.io/Eduneers-Attendance/" target="_blank" rel="noopener"><span>📷</span> مسح الـ QR والتسجيل اليدوي</a>
+    <a href="https://eng-minahanna.github.io/Eduneers-Attendance/" target="_blank" rel="noopener"><span>📋</span> تسجيل حضور شامل ولوحة الحضور</a>
+  </div>
+  <div class="side-section" style="--sec:#c084fc">
+    <div class="side-section-title">🎯 قسم الدرجات والتقييم</div>
+    <a href="https://eng-minahanna.github.io/Eduneers-Grades/" target="_blank" rel="noopener"><span>📊</span> لوحة درجات الطلاب</a>
+    <a href="https://eng-minahanna.github.io/Eduneers-Grades/" target="_blank" rel="noopener"><span>🏆</span> المتميزين والمتابعة</a>
+  </div>
+  <div class="side-section" style="--sec:#f5b041">
+    <div class="side-section-title">⚙️ الإدارة العليا</div>
+    <a href="https://eng-minahanna.github.io/Eduneers-Owner/" target="_blank" rel="noopener"><span>👑</span> داشبورد المالك</a>
+    <a href="https://eng-minahanna.github.io/Eduneers-Owner/" target="_blank" rel="noopener"><span>👥</span> إدارة المستخدمين والجروبات</a>
+  </div>
+</aside>
 <main>
   <!-- إعداد الـBackend أول مرة -->
   <section id="setupView" class="card center-card" hidden>

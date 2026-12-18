@@ -141,3 +141,17 @@ input:focus, select:focus { outline: 2px solid var(--accent); outline-offset: 1p
 .bar-fill{height:100%;border-radius:999px;min-width:2px}
 .bar-fill.good{background:linear-gradient(90deg,#16a34a,#0ea5a4)}
 .bar-fill.fail{background:linear-gradient(90deg,#dc2626,#f97316)}
+.sidebar{position:fixed;top:0;inset-inline-start:0;width:min(330px,88vw);height:100dvh;z-index:60;
+  background:#0a1122;border-inline-end:1px solid rgba(0,210,255,.25);overflow:auto;padding-bottom:24px;
+  box-shadow:0 0 40px rgba(0,0,0,.5);color:#e8eefc}
+.sidebar-overlay{position:fixed;inset:0;background:rgba(0,0,0,.55);z-index:55}
+.sidebar .close-btn{position:absolute;top:10px;inset-inline-end:14px;background:none;border:none;
+  color:#e8eefc;font-size:28px;cursor:pointer}
+.side-head{padding:22px;text-align:center;border-bottom:1px solid rgba(255,255,255,.07)}
+.side-title{font-weight:900;color:#00d2ff;font-size:21px}
+.side-section{margin:15px;border-radius:12px;border:1px solid color-mix(in srgb,var(--sec) 30%,transparent);overflow:hidden}
+.side-section-title{background:color-mix(in srgb,var(--sec) 12%,transparent);padding:9px 15px;
+  font-weight:900;color:var(--sec);font-size:13px}
+.side-section a{display:flex;gap:10px;padding:11px 15px;text-decoration:none;color:#e8eefc;
+  font-size:14px;font-weight:600;border-inline-start:3px solid transparent}
+.side-section a:hover{background:rgba(192,132,252,.1);border-inline-start-color:#00d2ff}
