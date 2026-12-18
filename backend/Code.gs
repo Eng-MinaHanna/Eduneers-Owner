@@ -165,6 +165,7 @@ function doPost(e) {
       case 'setGroupSheet': result = actionSetGroupSheet_(actor, body); break;
       case 'setGroupRound': result = actionSetGroupRound_(actor, body); break;
       case 'setOnlineTasks': result = actionSetOnlineTasks_(actor, body); break;
+      case 'setCancelledTasks': result = actionSetCancelledTasks_(actor, body); break;
       case 'listStudentFiles': result = actionListStudentFiles_(actor, body); break;
       case 'setStudentFile': result = actionSetStudentFile_(actor, body); break;
       case 'deleteStudentFile': result = actionDeleteStudentFile_(actor, body); break;
@@ -310,7 +311,8 @@ function actionMe_(actor) {
     isAdmin: isAdmin_(actor),
     canWrite: canWrite_(actor),
     group: group ? publicGroup_(group) : null,
-    onlineTasks: globalOnlineTasks_()
+    onlineTasks: globalOnlineTasks_(),
+    cancelledTasks: globalCancelledTasks_()
   };
 }
 
@@ -491,23 +493,21 @@ function parseOnlineTasks_(value) {
 
 /* المحاضرات الأونلاين: تحديد عام لكل الجروبات، المالك أو التيم مانجر بس،
    ودرجة حضورها ما بتتحسبش ومحدش يدخل درجات فيها وهي أونلاين. */
-function globalOnlineTasks_() {
+function globalSettingTasks_(key) {
   try {
     var rows = readRows_('Settings');
     for (var i = 0; i < rows.length; i++) {
-      if (rows[i].key === 'onlineTasks') return parseOnlineTasks_(rows[i].value);
+      if (rows[i].key === key) return parseOnlineTasks_(rows[i].value);
     }
   } catch (e) { /* تاب الإعدادات لسه ما اتعملش، شغّل setup */ }
   return [];
 }
+function globalOnlineTasks_() { return globalSettingTasks_('onlineTasks'); }
+function globalCancelledTasks_() { return globalSettingTasks_('cancelledTasks'); }
 
-function actionSetOnlineTasks_(actor, body) {
-  if (!isOwner_(actor) && actor.role !== 'Team Manager') {
-    return deny_('تحديد المحاضرات الأونلاين للمالك والتيم مانجر بس.');
-  }
-  var tasks = Array.isArray(body.onlineTasks) ? body.onlineTasks : [];
+function saveSettingTasks_(actor, key, tasks, auditAction) {
   var clean = [];
-  tasks.forEach(function (n) {
+  (Array.isArray(tasks) ? tasks : []).forEach(function (n) {
     n = Number(n);
     if (n >= 1 && n <= 17 && clean.indexOf(n) === -1) clean.push(n);
   });
@@ -516,12 +516,30 @@ function actionSetOnlineTasks_(actor, body) {
     ['key', 'value', 'updatedBy', 'updatedAt']);
   var rows = readRows_('Settings');
   var found = null;
-  rows.forEach(function (r) { if (r.key === 'onlineTasks') found = r; });
-  var values = ['onlineTasks', JSON.stringify(clean), actor.email, new Date().toISOString()];
+  rows.forEach(function (r) { if (r.key === key) found = r; });
+  var values = [key, JSON.stringify(clean), actor.email, new Date().toISOString()];
   if (found) writeRow_('Settings', found._row, values);
   else sheet.appendRow(values);
-  audit_(actor.email, 'setOnlineTasks', 'كل الجروبات', clean.join(','));
-  return { ok: true, onlineTasks: clean };
+  audit_(actor.email, auditAction, 'كل الجروبات', clean.join(','));
+  return clean;
+}
+
+function actionSetOnlineTasks_(actor, body) {
+  if (!isOwner_(actor) && actor.role !== 'Team Manager') {
+    return deny_('تحديد المحاضرات الأونلاين للمالك والتيم مانجر بس.');
+  }
+  var clean = saveSettingTasks_(actor, 'onlineTasks', body.onlineTasks, 'setOnlineTasks');
+  return { ok: true, onlineTasks: clean, cancelledTasks: globalCancelledTasks_() };
+}
+
+/* إلغاء تاسك: لو مفيش تاسك أصلاً، المالك أو التيم مانجر يلغيه على كل الجروبات،
+   فيتقفل إدخاله ويتشال من كل الحسابات، ويرجع بزر عدم الإلغاء. */
+function actionSetCancelledTasks_(actor, body) {
+  if (!isOwner_(actor) && actor.role !== 'Team Manager') {
+    return deny_('إلغاء التاسكات للمالك والتيم مانجر بس.');
+  }
+  var clean = saveSettingTasks_(actor, 'cancelledTasks', body.cancelledTasks, 'setCancelledTasks');
+  return { ok: true, cancelledTasks: clean, onlineTasks: globalOnlineTasks_() };
 }
 
 function studentFilesGroup_(actor, body) {
