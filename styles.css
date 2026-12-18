@@ -189,7 +189,7 @@ input:focus,select:focus,textarea:focus{border-color:#6d28d9 !important;
   radial-gradient(900px 460px at 0% -10%,rgba(192,132,252,.18),transparent 60%),#070b16}
 [data-bs-theme="dark"] .card{background:rgba(15,23,42,.9);color:#e8eefc;border-color:rgba(0,210,255,.16)}
 
-.load-bar{position:fixed;top:0;inset-inline:0;z-index:200;background:rgba(10,17,34,.92);
+.load-bar{position:sticky;top:8px;z-index:90;margin:10px auto 14px;max-width:1680px;border-radius:16px;background:rgba(10,17,34,.92);
   color:#fff;padding:10px 18px 12px;box-shadow:0 8px 28px rgba(0,0,0,.35)}
 .load-bar-track{height:10px;border-radius:999px;background:rgba(255,255,255,.16);overflow:hidden}
 .load-bar-fill{height:100%;width:8%;border-radius:999px;
