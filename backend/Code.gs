@@ -24,7 +24,9 @@ var WRITE_ROLES = ['Owner', 'CO-Founder', 'Team Manager'];
 var GROUP_LETTERS = 'ABCDEFGHIJKLMNOPQRSTUVWXYZ'.split('');
 
 var USERS_HEADERS = ['email', 'name', 'role', 'group', 'status', 'addedBy', 'createdAt', 'updatedAt'];
-var GROUPS_HEADERS = ['letter', 'sheetUrl', 'sheetId', 'status', 'updatedBy', 'updatedAt', 'syncUrl'];
+var GROUPS_HEADERS = ['letter', 'sheetUrl', 'sheetId', 'status', 'updatedBy', 'updatedAt', 'syncUrl', 'round'];
+var STUDENT_FILES_HEADERS = ['code', 'group', 'fileId', 'fileUrl', 'updatedBy', 'updatedAt'];
+var DEFAULT_ROUND = '11'; // الراوند الحالية، المالك يقدر يغيرها لكل جروب من الداشبورد
 var AUDIT_HEADERS = ['timestamp', 'actorEmail', 'action', 'target', 'details'];
 var SESSIONS_HEADERS = ['tokenHash', 'email', 'createdAt', 'status'];
 
@@ -40,6 +42,7 @@ function setup() {
   ensureSheet_(ss, 'Groups', GROUPS_HEADERS);
   ensureSheet_(ss, 'Audit', AUDIT_HEADERS);
   ensureSheet_(ss, 'Sessions', SESSIONS_HEADERS);
+  ensureSheet_(ss, 'StudentFiles', STUDENT_FILES_HEADERS);
   applyDropdowns_(ss);
 
   var groups = readRows_('Groups');
@@ -47,7 +50,7 @@ function setup() {
   groups.forEach(function (g) { existing[g.letter] = true; });
   GROUP_LETTERS.forEach(function (letter) {
     if (!existing[letter]) {
-      appendRow_('Groups', [letter, '', '', 'empty', '', '', '']);
+      appendRow_('Groups', [letter, '', '', 'empty', '', '', '', DEFAULT_ROUND]);
     }
   });
 
@@ -145,7 +148,7 @@ function doPost(e) {
       return json_({ ok: false, error: 'disabled', message: 'حسابك موقوف حالياً. كلّم الإدارة.' });
     }
 
-    var writeActions = ['login', 'logout', 'addUser', 'updateUser', 'setGroupSheet'];
+    var writeActions = ['login', 'logout', 'addUser', 'updateUser', 'setGroupSheet', 'setGroupRound', 'setStudentFile', 'deleteStudentFile'];
     if (writeActions.indexOf(action) !== -1) lock.waitLock(20000);
 
     var result;
@@ -159,6 +162,10 @@ function doPost(e) {
       case 'addUser': result = actionAddUser_(actor, body); break;
       case 'updateUser': result = actionUpdateUser_(actor, body); break;
       case 'setGroupSheet': result = actionSetGroupSheet_(actor, body); break;
+      case 'setGroupRound': result = actionSetGroupRound_(actor, body); break;
+      case 'listStudentFiles': result = actionListStudentFiles_(actor, body); break;
+      case 'setStudentFile': result = actionSetStudentFile_(actor, body); break;
+      case 'deleteStudentFile': result = actionDeleteStudentFile_(actor, body); break;
       default: result = { ok: false, error: 'unknown_action', message: 'إجراء غير معروف.' };
     }
     return json_(result);
@@ -278,7 +285,7 @@ function publicGroup_(g) {
   return {
     letter: g.letter, name: 'Group ' + g.letter,
     sheetUrl: g.sheetUrl, sheetId: g.sheetId, status: g.status,
-    syncUrl: g.syncUrl || '',
+    syncUrl: g.syncUrl || '', round: g.round || DEFAULT_ROUND,
     updatedBy: g.updatedBy, updatedAt: g.updatedAt
   };
 }
@@ -443,9 +450,106 @@ function actionSetGroupSheet_(actor, body) {
 
   var now = new Date().toISOString();
   var status = sheetUrl ? 'active' : 'empty';
-  writeRow_('Groups', group._row, [letter, sheetUrl, sheetId, status, actor.email, now, syncUrl]);
+  writeRow_('Groups', group._row, [letter, sheetUrl, sheetId, status, actor.email, now, syncUrl, group.round || DEFAULT_ROUND]);
   audit_(actor.email, 'setGroupSheet', 'Group ' + letter, sheetUrl || '(تم مسح الرابط)');
   return { ok: true, group: publicGroup_(findGroup_(letter)) };
+}
+
+/* ===================== الراوند وملفات الطلاب الفردية ===================== */
+// الكوردينيتور يدخل رقم الطالب بس، والكود يتكون: حرف الجروب + الرقم + EDUR + الراوند.
+// مثال: كوردينيتور Group A يكتب 1 فيبقى الكود A1EDUR11.
+
+function actionSetGroupRound_(actor, body) {
+  if (!isOwner_(actor)) return deny_('تحديد الراوند للمالك بس.');
+  var letter = String(body.letter || '').trim().toUpperCase();
+  var round = String(body.round == null ? '' : body.round).trim();
+  if (GROUP_LETTERS.indexOf(letter) === -1) {
+    return { ok: false, error: 'invalid', message: 'جروب غير معروف.' };
+  }
+  if (!/^\d{1,3}$/.test(round)) {
+    return { ok: false, error: 'invalid', message: 'الراوند رقم، مثال 11.' };
+  }
+  var group = findGroup_(letter);
+  if (!group) return { ok: false, error: 'not_found', message: 'الجروب مش موجود في السجل. شغّل setup.' };
+  writeRow_('Groups', group._row,
+    [letter, group.sheetUrl, group.sheetId, group.status, actor.email,
+     new Date().toISOString(), group.syncUrl || '', round]);
+  audit_(actor.email, 'setGroupRound', 'Group ' + letter, 'EDUR' + round);
+  return { ok: true, group: publicGroup_(findGroup_(letter)) };
+}
+
+function studentFilesGroup_(actor, body) {
+  // الإدارة لأي جروب، والكوردينيتور لجروبه هو بس.
+  var letter = String(body.letter || actor.group || '').trim().toUpperCase();
+  if (GROUP_LETTERS.indexOf(letter) === -1) return null;
+  if (isAdmin_(actor)) return letter;
+  if (actor.role === 'Coordinator' && actor.group === letter) return letter;
+  return null;
+}
+
+function ensureStudentFilesSheet_() {
+  return ensureSheet_(SpreadsheetApp.getActiveSpreadsheet(), 'StudentFiles', STUDENT_FILES_HEADERS);
+}
+
+function actionListStudentFiles_(actor, body) {
+  var letter = studentFilesGroup_(actor, body);
+  if (!letter) return deny_('مش مسموح تشوف ملفات الجروب ده.');
+  ensureStudentFilesSheet_();
+  var files = readRows_('StudentFiles')
+    .filter(function (f) { return f.group === letter; })
+    .map(function (f) {
+      return { code: f.code, group: f.group, fileId: f.fileId, fileUrl: f.fileUrl };
+    });
+  files.sort(function (a, b) {
+    return parseInt(a.code.replace(/[^0-9]/g, ''), 10) - parseInt(b.code.replace(/[^0-9]/g, ''), 10);
+  });
+  return { ok: true, letter: letter, files: files };
+}
+
+function actionSetStudentFile_(actor, body) {
+  var letter = studentFilesGroup_(actor, body);
+  if (!letter) return deny_('مش مسموح تعدّل ملفات الجروب ده.');
+  if (!canWrite_(actor) && actor.role !== 'Coordinator') {
+    return deny_('الـCadre Manager متابعة بس.');
+  }
+  var number = String(body.number == null ? '' : body.number).trim();
+  if (!/^\d{1,3}$/.test(number) || Number(number) < 1) {
+    return { ok: false, error: 'invalid', message: 'اكتب رقم الطالب بس، مثال 1 أو 20.' };
+  }
+  var fileUrl = String(body.fileUrl || '').trim();
+  var fileId = extractSheetId_(fileUrl);
+  if (!fileUrl || fileId === null) {
+    return { ok: false, error: 'invalid', message: 'الصق رابط ملف الطالب الفردي كامل.' };
+  }
+  var group = findGroup_(letter);
+  var round = (group && group.round) || DEFAULT_ROUND;
+  var code = letter + Number(number) + 'EDUR' + round;
+  ensureStudentFilesSheet_();
+  var existing = readRows_('StudentFiles').filter(function (f) { return f.code === code; })[0];
+  var now = new Date().toISOString();
+  if (existing) {
+    writeRow_('StudentFiles', existing._row, [code, letter, fileId, fileUrl, actor.email, now]);
+  } else {
+    appendRow_('StudentFiles', [code, letter, fileId, fileUrl, actor.email, now]);
+  }
+  audit_(actor.email, 'setStudentFile', code, fileUrl);
+  return { ok: true, file: { code: code, group: letter, fileId: fileId, fileUrl: fileUrl } };
+}
+
+function actionDeleteStudentFile_(actor, body) {
+  var letter = studentFilesGroup_(actor, body);
+  if (!letter) return deny_('مش مسموح تعدّل ملفات الجروب ده.');
+  if (!canWrite_(actor) && actor.role !== 'Coordinator') {
+    return deny_('الـCadre Manager متابعة بس.');
+  }
+  var code = String(body.code || '').trim().toUpperCase();
+  ensureStudentFilesSheet_();
+  var existing = readRows_('StudentFiles')
+    .filter(function (f) { return f.code === code && f.group === letter; })[0];
+  if (!existing) return { ok: false, error: 'not_found', message: 'الملف ده مش مسجل.' };
+  sheet_('StudentFiles').deleteRow(existing._row);
+  audit_(actor.email, 'deleteStudentFile', code, '');
+  return { ok: true, code: code };
 }
 
 /* ===================== قراءة/كتابة السجل ===================== */

@@ -522,11 +522,20 @@ function renderGroups() {
                value="${escapeHtml(g.syncUrl || "")}">
         <button class="btn primary save-group" type="button">حفظ روابط Group ${escapeHtml(g.letter)}</button>
       </div>` : ""}
+      <div class="group-edit">
+        <label class="field"><span>الراوند (EDUR)</span>
+          <input class="g-round" type="number" min="1" value="${escapeHtml(g.round || "11")}" ${isOwner() ? "" : "disabled"}></label>
+        ${isOwner() ? `<button class="btn save-round" type="button">حفظ راوند Group ${escapeHtml(g.letter)}</button>`
+          : `<p class="hint">تحديد الراوند للمالك بس.</p>`}
+      </div>
       ${g.updatedBy ? `<p class="hint">آخر تحديث: ${escapeHtml(g.updatedBy)}</p>` : ""}
     </article>`).join("");
 
   document.querySelectorAll(".group-card .save-group").forEach((btn) => {
     btn.addEventListener("click", () => saveGroup(btn.closest(".group-card")));
+  });
+  document.querySelectorAll(".group-card .save-round").forEach((btn) => {
+    btn.addEventListener("click", () => saveRound(btn.closest(".group-card")));
   });
 }
 
@@ -538,6 +547,21 @@ async function saveGroup(card) {
   try {
     await api("setGroupSheet", { letter, sheetUrl, syncUrl });
     showOk(sheetUrl ? `تم ربط شيت Group ${letter} ✅` : `تم مسح رابط شيت Group ${letter}.`);
+    await loadAll();
+  } catch (e) {
+    showError(e.message);
+  } finally {
+    setLoading(false);
+  }
+}
+
+async function saveRound(card) {
+  const letter = card.dataset.letter;
+  const round = card.querySelector(".g-round").value.trim();
+  setLoading(true);
+  try {
+    await api("setGroupRound", { letter, round });
+    showOk(`راوند Group ${letter} بقت EDUR${round} ✅`);
     await loadAll();
   } catch (e) {
     showError(e.message);
