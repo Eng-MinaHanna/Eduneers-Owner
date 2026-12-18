@@ -276,3 +276,11 @@ main{max-width:100% !important;width:100% !important;padding-inline:22px !import
   .big-btn{width:100%}
   .load-bar{margin-inline:12px}
 }
+/* المنظومة كلها واحد: عرض كامل وتناسق واحد */
+.card{width:100%}
+.narrow,.center-card{max-width:none !important;width:100%}
+.view-section{width:100%}
+#studentNumber{width:min(100%,520px);margin-inline:auto;display:block}
+#batchNumbers{width:100%}
+.actions{display:flex;gap:12px;justify-content:center;flex-wrap:wrap;margin-top:16px}
+.big-btn{min-width:min(100%,260px)}
