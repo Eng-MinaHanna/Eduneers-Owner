@@ -346,11 +346,27 @@ async function loadAudit() {
   box.innerHTML = '<p class="hint">جاري تحميل السجل…</p>';
   try {
     const out = await api("listAudit");
+    const ACTION_AR = {
+      setup: "تهيئة السجل", login: "تسجيل دخول", logout: "تسجيل خروج",
+      addUser: "إضافة مستخدم", updateUser: "تعديل مستخدم",
+      setGroupSheet: "ربط شيت جروب", setGroupRound: "تحديد راوند جروب",
+      setStudentFile: "ربط ملف طالب فردي", deleteStudentFile: "حذف رابط ملف طالب",
+      setOnlineTasks: "تحديد محاضرات أونلاين", setCancelledTasks: "إلغاء تاسكات",
+      markAttendance: "تسجيل حضور",
+    };
+    const describe = (r) => {
+      const tasks = String(r.details || "").split(",").filter(Boolean)
+        .map((t) => "Task " + t.trim()).join("، ");
+      if (r.action === "setOnlineTasks") return tasks ? "المحاضرات الأونلاين: " + tasks : "مفيش محاضرات أونلاين";
+      if (r.action === "setCancelledTasks") return tasks ? "التاسكات الملغية: " + tasks : "مفيش تاسكات ملغية";
+      return [r.target, r.details].filter(Boolean).join(" · ");
+    };
     box.innerHTML = (out.audit || []).map((r) =>
-      '<div class="audit-row"><b>' + r.action + '</b> · ' + r.target +
-      (r.details ? ' · ' + r.details : '') +
-      '<div class="hint">' + r.actorEmail + ' · ' +
-      new Date(r.timestamp).toLocaleString("ar-EG") + '</div></div>').join('')
+      '<div class="audit-row"><b>' + (ACTION_AR[r.action] || r.action) + '</b>' +
+      (describe(r) ? ' — ' + describe(r) : '') +
+      '<div class="hint">بواسطة ' + r.actorEmail + ' · ' +
+      new Date(r.timestamp).toLocaleString("ar-EG", { dateStyle: "medium", timeStyle: "short" }) +
+      '</div></div>').join('')
       || '<p class="hint">السجل فاضي.</p>';
   } catch (e) { box.innerHTML = '<p class="error">' + e.message + '</p>'; }
 }
