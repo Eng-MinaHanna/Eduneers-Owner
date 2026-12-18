@@ -347,29 +347,29 @@ $("tabMonitor").addEventListener("click", () => setTab("monitor"));
 $("tabUsers").addEventListener("click", () => setTab("users"));
 $("tabGroups").addEventListener("click", () => setTab("groups"));
 $("tabAudit").addEventListener("click", () => setTab("audit"));
+const ACTION_AR = {
+  setup: "تهيئة السجل", login: "تسجيل دخول", logout: "تسجيل خروج",
+  addUser: "إضافة مستخدم", updateUser: "تعديل مستخدم",
+  setGroupSheet: "ربط شيت جروب", setGroupRound: "تحديد راوند جروب",
+  setStudentFile: "ربط ملف طالب فردي", deleteStudentFile: "حذف رابط ملف طالب",
+  setOnlineTasks: "تحديد محاضرات أونلاين", setCancelledTasks: "إلغاء تاسكات",
+  markAttendance: "تسجيل حضور",
+};
+function describeAudit(r) {
+  const tasks = String(r.details || "").split(",").filter(Boolean)
+    .map((t) => "Task " + t.trim()).join("، ");
+  if (r.action === "setOnlineTasks") return tasks ? "المحاضرات الأونلاين: " + tasks : "مفيش محاضرات أونلاين";
+  if (r.action === "setCancelledTasks") return tasks ? "التاسكات الملغية: " + tasks : "مفيش تاسكات ملغية";
+  return [r.target, r.details].filter(Boolean).join(" · ");
+}
 async function loadAudit() {
   const box = $("auditList");
   box.innerHTML = '<p class="hint">جاري تحميل السجل…</p>';
   try {
     const out = await api("listAudit");
-    const ACTION_AR = {
-      setup: "تهيئة السجل", login: "تسجيل دخول", logout: "تسجيل خروج",
-      addUser: "إضافة مستخدم", updateUser: "تعديل مستخدم",
-      setGroupSheet: "ربط شيت جروب", setGroupRound: "تحديد راوند جروب",
-      setStudentFile: "ربط ملف طالب فردي", deleteStudentFile: "حذف رابط ملف طالب",
-      setOnlineTasks: "تحديد محاضرات أونلاين", setCancelledTasks: "إلغاء تاسكات",
-      markAttendance: "تسجيل حضور",
-    };
-    const describe = (r) => {
-      const tasks = String(r.details || "").split(",").filter(Boolean)
-        .map((t) => "Task " + t.trim()).join("، ");
-      if (r.action === "setOnlineTasks") return tasks ? "المحاضرات الأونلاين: " + tasks : "مفيش محاضرات أونلاين";
-      if (r.action === "setCancelledTasks") return tasks ? "التاسكات الملغية: " + tasks : "مفيش تاسكات ملغية";
-      return [r.target, r.details].filter(Boolean).join(" · ");
-    };
     box.innerHTML = (out.audit || []).map((r) =>
       '<div class="audit-row"><b>' + (ACTION_AR[r.action] || r.action) + '</b>' +
-      (describe(r) ? ' — ' + describe(r) : '') +
+      (describeAudit(r) ? ' — ' + describeAudit(r) : '') +
       '<div class="hint">بواسطة ' + r.actorEmail + ' · ' +
       new Date(r.timestamp).toLocaleString("ar-EG", { dateStyle: "medium", timeStyle: "short" }) +
       '</div></div>').join('')
@@ -500,7 +500,8 @@ function renderMonitor() {
   if (state.me && state.me.role === "Owner") {
     api("listAudit").then((out) => {
       $("recentAudit").innerHTML = (out.audit || []).slice(0, 8).map((r) =>
-        '<div class="audit-row"><b>' + r.action + "</b> · " + (r.details || r.target || "") +
+        '<div class="audit-row"><b>' + (ACTION_AR[r.action] || r.action) + "</b>" +
+        (describeAudit(r) ? " — " + describeAudit(r) : "") +
         '<div class="hint">' + r.actorEmail + "</div></div>").join("")
         || '<p class="hint">السجل فاضي.</p>';
     }).catch(() => { $("recentAudit").innerHTML = '<p class="hint">مش قادر أجيب السجل دلوقتي.</p>'; });
