@@ -253,12 +253,23 @@ function escapeHtml(s) {
 
 const ROLE_ORDER = { "Owner": 0, "CO-Founder": 1, "Team Manager": 2, "Cadre Manager": 3, "Coordinator": 4, "Cadre": 5 };
 
+function userSection(u) {
+  return ADMIN_ROLES.includes(u.role) ? "الإدارة" : "Group " + (u.group || "—");
+}
+
 function sortUsers(list) {
   return list.slice().sort((a, b) => {
-    const ra = ROLE_ORDER[a.role] ?? 99, rb = ROLE_ORDER[b.role] ?? 99;
-    if (ra !== rb) return ra - rb;
-    const ga = a.group || "ZZ", gb = b.group || "ZZ";
-    if (ga !== gb) return ga < gb ? -1 : 1;
+    const aAdmin = ADMIN_ROLES.includes(a.role), bAdmin = ADMIN_ROLES.includes(b.role);
+    if (aAdmin !== bAdmin) return aAdmin ? -1 : 1;
+    if (aAdmin) {
+      const ra = ROLE_ORDER[a.role] ?? 99, rb = ROLE_ORDER[b.role] ?? 99;
+      if (ra !== rb) return ra - rb;
+    } else {
+      const ga = a.group || "ZZ", gb = b.group || "ZZ";
+      if (ga !== gb) return ga < gb ? -1 : 1;
+      const ra = ROLE_ORDER[a.role] ?? 99, rb = ROLE_ORDER[b.role] ?? 99;
+      if (ra !== rb) return ra - rb;
+    }
     return String(a.name || "").localeCompare(String(b.name || ""), "ar");
   });
 }
@@ -270,11 +281,16 @@ function renderUsers() {
   $("usersCount").textContent = `(${state.users.length})`;
   $("usersEmpty").hidden = list.length > 0;
 
+  let lastSection = "";
   $("usersList").innerHTML = list.map((u) => {
+    const section = userSection(u);
+    const heading = section !== lastSection
+      ? `<h3 class="users-section">${escapeHtml(section)}</h3>` : "";
+    lastSection = section;
     const isSelf = u.email === state.me.email;
     const lockedHigh = !isOwner() && isHighRole(u.role);
     const editLocked = lockedHigh;
-    return `
+    return heading + `
     <article class="user-card ${u.status !== "active" ? "disabled-user" : ""}" data-email="${escapeHtml(u.email)}">
       <div class="user-head">
         <div>

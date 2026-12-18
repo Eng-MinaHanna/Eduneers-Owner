@@ -113,3 +113,5 @@ input:focus, select:focus { outline: 2px solid var(--accent); outline-offset: 1p
   .user-edit .btn { grid-column: 1 / -1; }
   main { padding: 12px 10px 40px; }
 }
+
+.users-section { margin: 18px 2px 8px; font-size: 15px; font-weight: 800; color: var(--muted, #666); }
