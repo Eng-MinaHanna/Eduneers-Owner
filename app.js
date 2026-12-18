@@ -1,3 +1,63 @@
+
+/* شريط تحميل حقيقي بالحالة لحد ما يظهر تم */
+let loadTimer = null, loadPct = 0;
+function loadStart(text) {
+  const bar = document.getElementById('loadBar');
+  if (!bar) return;
+  bar.hidden = false;
+  bar.classList.remove('done', 'fail');
+  document.getElementById('loadBarText').textContent = '⏳ ' + text;
+  loadPct = 8;
+  document.getElementById('loadBarFill').style.width = loadPct + '%';
+  clearInterval(loadTimer);
+  loadTimer = setInterval(() => {
+    loadPct = Math.min(90, loadPct + Math.max(1, (92 - loadPct) * 0.08));
+    document.getElementById('loadBarFill').style.width = loadPct + '%';
+  }, 220);
+}
+function loadDone(text) {
+  const bar = document.getElementById('loadBar');
+  if (!bar) return;
+  clearInterval(loadTimer);
+  bar.classList.add('done');
+  document.getElementById('loadBarFill').style.width = '100%';
+  document.getElementById('loadBarText').textContent = '✅ تم — ' + text;
+  setTimeout(() => { bar.hidden = true; }, 1800);
+}
+function loadFail(text) {
+  const bar = document.getElementById('loadBar');
+  if (!bar) return;
+  clearInterval(loadTimer);
+  bar.classList.add('fail');
+  document.getElementById('loadBarFill').style.width = '100%';
+  document.getElementById('loadBarText').textContent = '❗ ' + text;
+  setTimeout(() => { bar.hidden = true; }, 3500);
+}
+const LOAD_LABELS = {
+  login: 'تسجيل الدخول', me: 'التأكد من حسابك', listUsers: 'تحميل المستخدمين',
+  listGroups: 'تحميل الجروبات', myGroup: 'تحميل جروبك', addUser: 'إضافة المستخدم',
+  updateUser: 'تعديل المستخدم', setGroupSheet: 'ربط شيت الجروب', setGroupRound: 'تحديد الراوند',
+  listStudentFiles: 'تحميل روابط الطلاب', setStudentFile: 'ربط ملف الطالب',
+  deleteStudentFile: 'حذف رابط الطالب', setOnlineTasks: 'تحديد المحاضرات الأونلاين',
+  setCancelledTasks: 'إلغاء التاسكات', listAudit: 'تحميل سجل التعديلات',
+  listNotifications: 'تحميل الإشعارات', markNotificationsRead: 'تأكيد الإشعارات',
+  markAttendance: 'تسجيل الحضور والـAttitude', bulkSet: 'تطبيق الدرجة على الكل',
+  bulkSetValues: 'حفظ درجات كل الطلاب', postAnnouncement: 'نشر الإعلان',
+  listAnnouncements: 'تحميل الإعلانات', logout: 'تسجيل الخروج',
+};
+async function api(action, payload = {}) {
+  const label = LOAD_LABELS[action] || action;
+  loadStart(label + '…');
+  try {
+    const out = await apiRaw(action, payload);
+    loadDone(label);
+    return out;
+  } catch (e) {
+    loadFail(label + ': ' + e.message);
+    throw e;
+  }
+}
+
 "use strict";
 /* داشبورد المالك — Eduneers
    الهوية: Google ID token يتبعت مع كل طلب، والـBackend يتحقق منه عند جوجل
@@ -97,7 +157,7 @@ $("saveBackendBtn").addEventListener("click", () => {
 });
 
 /* ---------- الاتصال بالـBackend ---------- */
-async function api(action, payload = {}) {
+async function apiRaw(action, payload = {}) {
   const url = backendUrl();
   if (!url) throw new Error("رابط الـBackend مش مضبوط. افتح ⚙️ والصقه.");
   let res;
