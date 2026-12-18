@@ -173,6 +173,7 @@ function doPost(e) {
       case 'markNotificationsRead': result = actionMarkNotificationsRead_(actor); break;
       case 'markAttendance': result = actionMarkAttendance_(actor, body); break;
       case 'bulkSet': result = actionBulkSet_(actor, body); break;
+      case 'bulkSetValues': result = actionBulkSetValues_(actor, body); break;
       case 'postAnnouncement': result = actionPostAnnouncement_(actor, body); break;
       case 'listAnnouncements': result = actionListAnnouncements_(); break;
       case 'listStudentFiles': result = actionListStudentFiles_(actor, body); break;
@@ -754,6 +755,53 @@ function actionBulkSet_(actor, body) {
   audit_(actor.email, 'bulkSet', 'Group ' + letter,
     component + ' Task ' + task + ' = ' + value + ' (' + count + ' طالب)');
   return { ok: true, group: letter, task: task, component: component, value: value, count: count };
+}
+function actionBulkSetValues_(actor, body) {
+  if (!canWrite_(actor) && actor.role !== 'Coordinator') {
+    return deny_('الأدوات الجماعية للكوردينيتور والإدارة بس.');
+  }
+  var letter = actor.role === 'Coordinator'
+    ? String(actor.group || '').toUpperCase()
+    : String(body.group || body.letter || '').toUpperCase();
+  var task = Number(body.task);
+  var component = String(body.component || '');
+  var values = body.values || {};
+  if (GROUP_LETTERS.indexOf(letter) === -1) return { ok: false, error: 'invalid', message: 'اختار الجروب.' };
+  if (!(task >= 1 && task <= 17)) return { ok: false, error: 'invalid', message: 'اختار التاسك.' };
+  if (!(component in BULK_COMPONENTS)) return { ok: false, error: 'invalid', message: 'اختار نوع الدرجة.' };
+  if (globalCancelledTasks_().indexOf(task) !== -1) {
+    return { ok: false, error: 'cancelled', message: 'التاسك ده ملغي، مفيش درجات بتتسجل فيه.' };
+  }
+  if (globalOnlineTasks_().indexOf(task) !== -1) {
+    return { ok: false, error: 'online', message: 'المحاضرة دي أونلاين، الدرجات مقفولة فيها.' };
+  }
+  var group = findGroup_(letter);
+  if (!group || !group.sheetId) return { ok: false, error: 'no_sheet', message: 'شيت الجروب لسه مش مربوط.' };
+  var sh = SpreadsheetApp.openById(group.sheetId).getSheetByName('grade sheet');
+  if (!sh) return { ok: false, error: 'no_sheet', message: 'تاب grade sheet مش موجود في شيت الجروب.' };
+  var codes = sh.getRange('B3:B1000').getValues();
+  var col = ATTENDANCE_TASK_COLS[task];
+  var count = 0;
+  for (var i = 0; i < codes.length; i += 7) {
+    var code = String(codes[i][0] || '').trim().toUpperCase();
+    if (!/^[A-Z]\d+EDUR\d+$/.test(code)) continue;
+    if (!(code in values)) continue;
+    var raw = values[code];
+    var cell = sh.getRange(col + (i + 3 + BULK_COMPONENTS[component]));
+    if (raw === '' || raw === null) { cell.clearContent(); count++; continue; }
+    var value = Number(raw);
+    if (isNaN(value) || value < 0) return { ok: false, error: 'invalid', message: 'قيمة غلط عند ' + code };
+    if (component === 'main' && value > 70) return { ok: false, error: 'invalid', message: 'درجة التاسك من 70 عند ' + code };
+    if (component === 'attendance' && value > 15) return { ok: false, error: 'invalid', message: 'الحضور من 15 عند ' + code };
+    if ((component === 'feedback' || component === 'attitude') && value > 5) {
+      return { ok: false, error: 'invalid', message: 'الدرجة دي من 5 عند ' + code };
+    }
+    cell.setValue(value);
+    count++;
+  }
+  audit_(actor.email, 'bulkSet', 'Group ' + letter,
+    component + ' Task ' + task + ' درجات فردية (' + count + ' طالب)');
+  return { ok: true, group: letter, task: task, component: component, count: count };
 }
 function actionPostAnnouncement_(actor, body) {
   if (actor.role !== 'Owner' && actor.role !== 'Team Manager') {
