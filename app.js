@@ -81,6 +81,9 @@ function openSetup() {
   show("setupView");
 }
 $("settingsBtn").addEventListener("click", openSetup);
+$("setupBackBtn").addEventListener("click", () => {
+  show(state.me ? "appView" : "loginView");
+});
 $("saveBackendBtn").addEventListener("click", () => {
   const url = $("backendUrlInput").value.trim();
   if (!/^https:\/\/script\.google\.com\/macros\/s\/[\w-]+\/exec$/.test(url)) {
