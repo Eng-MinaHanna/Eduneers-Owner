@@ -37,6 +37,7 @@ function setup() {
   ensureSheet_(ss, 'Groups', GROUPS_HEADERS);
   ensureSheet_(ss, 'Audit', AUDIT_HEADERS);
   ensureSheet_(ss, 'Sessions', SESSIONS_HEADERS);
+  applyDropdowns_(ss);
 
   var groups = readRows_('Groups');
   var existing = {};
@@ -58,6 +59,32 @@ function setup() {
     audit_(myEmail, 'setup', myEmail, 'تهيئة السجل وإضافة المالك');
   }
   return 'تم الإعداد ✅ الجروبات A-Z جاهزة، و' + (myEmail || 'منفّذ السكربت') + ' هو الـOwner.';
+}
+
+/**
+ * قوائم اختيار (dropdown) للحقول الثابتة، عشان الإدخال اليدوي في الشيت
+ * ما يبوّظش القيم: الدور والجروب والحالة في Users، والحرف والحالة في Groups.
+ */
+function applyDropdowns_(ss) {
+  var users = ss.getSheetByName('Users');
+  setDropdown_(users, 3, ROLES);                       // role
+  setDropdown_(users, 4, GROUP_LETTERS);               // group (فاضي مسموح للإدارة)
+  setDropdown_(users, 5, ['active', 'disabled']);      // status
+
+  var groups = ss.getSheetByName('Groups');
+  setDropdown_(groups, 1, GROUP_LETTERS);              // letter
+  setDropdown_(groups, 4, ['empty', 'active']);        // status
+}
+
+function setDropdown_(sheet, column, values) {
+  if (!sheet) return;
+  var rows = Math.max(sheet.getMaxRows(), 200);
+  if (sheet.getMaxRows() < rows) sheet.insertRowsAfter(sheet.getMaxRows(), rows - sheet.getMaxRows());
+  var rule = SpreadsheetApp.newDataValidation()
+    .requireValueInList(values, true)
+    .setAllowInvalid(false)
+    .build();
+  sheet.getRange(2, column, rows - 1, 1).setDataValidation(rule);
 }
 
 function ensureSheet_(ss, name, headers) {
