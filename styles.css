@@ -246,3 +246,33 @@ main{max-width:100% !important;width:100% !important;padding-inline:22px !import
 .lecture-card{width:100%}
 .topbar{flex-wrap:wrap}
 .tabs-container,.top-tabs{width:100%;order:3;margin-top:12px}
+/* نسخة الفون للمنظومة كاملة */
+@media (max-width: 820px){
+  main{padding:14px 12px 96px !important}
+  .topbar{padding:10px 12px;gap:8px}
+  .brand h1{font-size:19px}
+  .brand p{font-size:12px}
+  .logo{width:42px;height:42px;font-size:21px}
+  .top-actions{gap:6px}
+  .top-actions .btn,.nav-badge{padding:7px 10px;font-size:13px}
+  .user-email{display:none}
+  .tabs-container,.top-tabs{position:fixed;bottom:0;inset-inline:0;top:auto;z-index:120;
+    margin:0;border-radius:20px 20px 0 0;padding:10px 10px calc(10px + env(safe-area-inset-bottom));
+    box-shadow:0 -10px 30px rgba(0,0,0,.35)}
+  .tab-item,.top-tab,.tab{min-width:0;flex:1;padding:12px 6px;font-size:14px}
+  .card{padding:16px;border-radius:18px}
+  .dash-top,.dash-mid,.grades-layout,.links-layout{grid-template-columns:1fr !important}
+  .kpi-grid{grid-template-columns:1fr 1fr}
+  .kpi b{font-size:28px}
+  .bulk-grid,.paste-grid{grid-template-columns:1fr}
+  .bulk-student-grid{grid-template-columns:1fr}
+  input,select,textarea{font-size:16px !important}
+  .details-wrap{overflow-x:auto}
+  .details-table{min-width:640px}
+  .sidebar{width:min(92vw,360px)}
+  .chips{gap:6px}
+  .chip{padding:8px 12px;font-size:14px}
+  .actions{flex-direction:column}
+  .big-btn{width:100%}
+  .load-bar{margin-inline:12px}
+}
