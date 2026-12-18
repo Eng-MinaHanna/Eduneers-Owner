@@ -69,6 +69,7 @@
       <div class="tabs" role="tablist">
         <button id="tabUsers" class="tab active" type="button">المستخدمين</button>
         <button id="tabGroups" class="tab" type="button">الجروبات A-Z</button>
+        <button id="tabAudit" class="tab" type="button" hidden>سجل التعديلات</button>
       </div>
       <button id="refreshBtn" class="btn ghost" type="button">↻ تحديث</button>
     </div>
@@ -113,6 +114,15 @@
            والمزامنة بتحدّث ملفات الطلاب الفردية منه. الصق رابط الشيت هنا.</p>
       </div>
       <div id="groupsGrid" class="groups-grid"></div>
+    </div>
+
+    <!-- سجل التعديلات (المالك بس) -->
+    <div id="auditPane" hidden>
+      <div class="card">
+        <h2>سجل التعديلات</h2>
+        <p class="hint">آخر 200 حركة في المنظومة: مين عمل إيه وإمتى.</p>
+        <div id="auditList"></div>
+      </div>
     </div>
   </section>
 

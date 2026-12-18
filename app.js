@@ -332,11 +332,28 @@ $("refreshBtn").addEventListener("click", loadAll);
 function setTab(which) {
   $("tabUsers").classList.toggle("active", which === "users");
   $("tabGroups").classList.toggle("active", which === "groups");
+  $("tabAudit").classList.toggle("active", which === "audit");
+  $("auditPane").hidden = which !== "audit";
+  if (which === "audit") loadAudit();
   $("usersPane").hidden = which !== "users";
   $("groupsPane").hidden = which !== "groups";
 }
 $("tabUsers").addEventListener("click", () => setTab("users"));
 $("tabGroups").addEventListener("click", () => setTab("groups"));
+$("tabAudit").addEventListener("click", () => setTab("audit"));
+async function loadAudit() {
+  const box = $("auditList");
+  box.innerHTML = '<p class="hint">جاري تحميل السجل…</p>';
+  try {
+    const out = await api("listAudit");
+    box.innerHTML = (out.audit || []).map((r) =>
+      '<div class="audit-row"><b>' + r.action + '</b> · ' + r.target +
+      (r.details ? ' · ' + r.details : '') +
+      '<div class="hint">' + r.actorEmail + ' · ' +
+      new Date(r.timestamp).toLocaleString("ar-EG") + '</div></div>').join('')
+      || '<p class="hint">السجل فاضي.</p>';
+  } catch (e) { box.innerHTML = '<p class="error">' + e.message + '</p>'; }
+}
 
 /* ---------- قواعد واجهة متوافقة مع السيرفر ---------- */
 const isOwner = () => state.me && state.me.role === "Owner";
@@ -426,6 +443,7 @@ function sortUsers(list) {
 }
 
 function renderUsers() {
+  $("tabAudit").hidden = !(state.me && state.me.role === "Owner");
   const q = $("userSearch").value.trim().toLowerCase();
   const list = sortUsers(state.users.filter((u) =>
     !q || [u.name, u.email, u.role, "group " + u.group].join(" ").toLowerCase().includes(q)));

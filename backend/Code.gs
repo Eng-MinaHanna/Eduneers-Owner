@@ -44,6 +44,7 @@ function setup() {
   ensureSheet_(ss, 'Sessions', SESSIONS_HEADERS);
   ensureSheet_(ss, 'StudentFiles', STUDENT_FILES_HEADERS);
   ensureSheet_(ss, 'Settings', ['key', 'value', 'updatedBy', 'updatedAt']);
+  ensureSheet_(ss, 'Notifications', ['id', 'email', 'message', 'createdAt', 'read']);
   applyDropdowns_(ss);
 
   var groups = readRows_('Groups');
@@ -166,6 +167,10 @@ function doPost(e) {
       case 'setGroupRound': result = actionSetGroupRound_(actor, body); break;
       case 'setOnlineTasks': result = actionSetOnlineTasks_(actor, body); break;
       case 'setCancelledTasks': result = actionSetCancelledTasks_(actor, body); break;
+      case 'listAudit': result = actionListAudit_(actor); break;
+      case 'listNotifications': result = actionListNotifications_(actor); break;
+      case 'markNotificationsRead': result = actionMarkNotificationsRead_(actor); break;
+      case 'markAttendance': result = actionMarkAttendance_(actor, body); break;
       case 'listStudentFiles': result = actionListStudentFiles_(actor, body); break;
       case 'setStudentFile': result = actionSetStudentFile_(actor, body); break;
       case 'deleteStudentFile': result = actionDeleteStudentFile_(actor, body); break;
@@ -529,6 +534,8 @@ function actionSetOnlineTasks_(actor, body) {
     return deny_('تحديد المحاضرات الأونلاين للمالك والتيم مانجر بس.');
   }
   var clean = saveSettingTasks_(actor, 'onlineTasks', body.onlineTasks, 'setOnlineTasks');
+  notifyCoordinators_('🌐 المحاضرات الأونلاين دلوقتي: ' +
+    (clean.length ? clean.map(function (t) { return 'Task ' + t; }).join('، ') : 'مفيش'));
   return { ok: true, onlineTasks: clean, cancelledTasks: globalCancelledTasks_() };
 }
 
@@ -539,6 +546,8 @@ function actionSetCancelledTasks_(actor, body) {
     return deny_('إلغاء التاسكات للمالك والتيم مانجر بس.');
   }
   var clean = saveSettingTasks_(actor, 'cancelledTasks', body.cancelledTasks, 'setCancelledTasks');
+  notifyCoordinators_('🚫 التاسكات الملغية دلوقتي: ' +
+    (clean.length ? clean.map(function (t) { return 'Task ' + t; }).join('، ') : 'مفيش'));
   return { ok: true, cancelledTasks: clean, onlineTasks: globalOnlineTasks_() };
 }
 
@@ -652,6 +661,99 @@ function appendRow_(name, row) {
 
 function writeRow_(name, rowNumber, row) {
   sheet_(name).getRange(rowNumber, 1, 1, row.length).setValues([row]);
+}
+
+/* ===================== إشعارات وسجل تعديلات وحضور الكادرز ===================== */
+function notifyCoordinators_(message) {
+  try {
+    var sheet = ensureSheet_(SpreadsheetApp.getActiveSpreadsheet(), 'Notifications',
+      ['id', 'email', 'message', 'createdAt', 'read']);
+    var users = readRows_('Users').filter(function (u) {
+      return u.status === 'active' && (u.role === 'Coordinator' || u.role === 'Cadre');
+    });
+    users.forEach(function (u) {
+      sheet.appendRow([Utilities.getUuid(), u.email, message, new Date().toISOString(), '']);
+    });
+  } catch (e) { /* الإشعار ما يوقفش العملية الأصلية */ }
+}
+
+function actionListNotifications_(actor) {
+  var rows = [];
+  try { rows = readRows_('Notifications'); } catch (e) { rows = []; }
+  var mine = rows.filter(function (r) { return r.email === actor.email && !r.read; })
+    .map(function (r) { return { id: r.id, message: r.message, createdAt: r.createdAt }; });
+  return { ok: true, notifications: mine };
+}
+
+function actionMarkNotificationsRead_(actor) {
+  var rows = [];
+  try { rows = readRows_('Notifications'); } catch (e) { return { ok: true }; }
+  rows.forEach(function (r) {
+    if (r.email === actor.email && !r.read) {
+      writeRow_('Notifications', r._row, [r.id, r.email, r.message, r.createdAt, 'yes']);
+    }
+  });
+  return { ok: true };
+}
+
+function actionListAudit_(actor) {
+  if (!isOwner_(actor)) return deny_('سجل التعديلات للمالك بس.');
+  var rows = readRows_('Audit').slice(-200).reverse().map(function (r) {
+    return { timestamp: r.timestamp, actorEmail: r.actorEmail, action: r.action,
+             target: r.target, details: r.details };
+  });
+  return { ok: true, audit: rows };
+}
+
+var ATTENDANCE_TASK_COLS = {1:'G',2:'H',3:'J',4:'K',5:'M',6:'N',7:'P',8:'Q',9:'R',10:'S',
+  11:'V',12:'W',13:'Y',14:'Z',15:'AC',16:'AD',17:'AE'};
+
+function actionMarkAttendance_(actor, body) {
+  var letter = isAdmin_(actor)
+    ? String(body.letter || actor.group || '').trim().toUpperCase()
+    : String(actor.group || '').trim().toUpperCase();
+  if (GROUP_LETTERS.indexOf(letter) === -1) {
+    return { ok: false, error: 'invalid', message: 'مش مسند ليك جروب.' };
+  }
+  var task = Number(body.task);
+  if (!(task >= 1 && task <= 17)) {
+    return { ok: false, error: 'invalid', message: 'اختار التاسك الأول.' };
+  }
+  if (globalOnlineTasks_().indexOf(task) !== -1) {
+    return { ok: false, error: 'online', message: 'المحاضرة دي أونلاين، الحضور مش بيتحسب.' };
+  }
+  if (globalCancelledTasks_().indexOf(task) !== -1) {
+    return { ok: false, error: 'cancelled', message: 'التاسك ده ملغي.' };
+  }
+  var group = findGroup_(letter);
+  if (!group || !group.sheetId) {
+    return { ok: false, error: 'no_sheet', message: 'شيت الجروب لسه مش مربوط.' };
+  }
+  var number = String(body.number == null ? '' : body.number).trim();
+  var code = String(body.code || '').trim().toUpperCase();
+  if (!code && /^\d+$/.test(number)) {
+    code = letter + Number(number) + 'EDUR' + (group.round || DEFAULT_ROUND);
+  }
+  if (!/^[A-Z]\d+EDUR\d+$/.test(code)) {
+    return { ok: false, error: 'invalid', message: 'اكتب رقم الطالب بس، مثال 1 أو 20.' };
+  }
+  var present = body.present !== false;
+  var ss = SpreadsheetApp.openById(group.sheetId);
+  var sh = ss.getSheetByName('grade sheet');
+  if (!sh) return { ok: false, error: 'no_sheet', message: 'تاب grade sheet مش موجود في شيت الجروب.' };
+  var codes = sh.getRange('B3:B1000').getValues();
+  var row = -1;
+  for (var i = 0; i < codes.length; i += 7) {
+    if (String(codes[i][0]).trim().toUpperCase() === code) { row = i + 3; break; }
+  }
+  if (row === -1) {
+    return { ok: false, error: 'not_found', message: 'الطالب ' + code + ' مش موجود في جروب ' + letter + '.' };
+  }
+  var name = sh.getRange(row, 1).getValue();
+  sh.getRange(ATTENDANCE_TASK_COLS[task] + (row + 1)).setValue(present ? 15 : 0);
+  audit_(actor.email, 'markAttendance', code,
+    'Group ' + letter + ' Task ' + task + (present ? ' حاضر' : ' غائب'));
+  return { ok: true, code: code, name: name, task: task, present: present, group: letter };
 }
 
 function audit_(actorEmail, action, target, details) {
