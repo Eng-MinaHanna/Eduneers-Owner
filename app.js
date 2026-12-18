@@ -1,0 +1,368 @@
+"use strict";
+/* داشبورد المالك — Eduneers
+   الهوية: Google ID token يتبعت مع كل طلب، والـBackend يتحقق منه عند جوجل
+   ويطبّق الصلاحيات في السيرفر. الواجهة هنا للعرض والحماية الإرشادية بس. */
+
+const CFG = window.EDUNEERS_OWNER_CONFIG || {};
+const ROLES = ["Owner", "CO-Founder", "Team Manager", "Cadre Manager", "Coordinator", "Cadre"];
+const ADMIN_ROLES = ["Owner", "CO-Founder", "Team Manager", "Cadre Manager"];
+const LETTERS = "ABCDEFGHIJKLMNOPQRSTUVWXYZ".split("");
+const BACKEND_KEY = "eduneers_backend_url";
+const THEME_KEY = "eduneers_owner_theme";
+
+const $ = (id) => document.getElementById(id);
+const state = { idToken: null, me: null, users: [], groups: [] };
+
+/* ---------- الثيم ---------- */
+function applyTheme(theme) {
+  document.documentElement.dataset.theme = theme;
+  $("themeBtn").textContent = theme === "dark" ? "☀️" : "🌙";
+  localStorage.setItem(THEME_KEY, theme);
+}
+applyTheme(localStorage.getItem(THEME_KEY) || "light");
+$("themeBtn").addEventListener("click", () =>
+  applyTheme(document.documentElement.dataset.theme === "dark" ? "light" : "dark"));
+
+/* ---------- رابط الـBackend ---------- */
+function backendUrl() {
+  return (localStorage.getItem(BACKEND_KEY) || CFG.backendUrl || "").trim();
+}
+function show(view) {
+  ["setupView", "loginView", "deniedView", "appView"].forEach((v) => { $(v).hidden = v !== view; });
+}
+function openSetup() {
+  $("backendUrlInput").value = backendUrl();
+  $("setupError").hidden = true;
+  show("setupView");
+}
+$("settingsBtn").addEventListener("click", openSetup);
+$("saveBackendBtn").addEventListener("click", () => {
+  const url = $("backendUrlInput").value.trim();
+  if (!/^https:\/\/script\.google\.com\/macros\/s\/[\w-]+\/exec$/.test(url)) {
+    $("setupError").textContent = "الرابط مش شكله رابط Web App. لازم ينتهي بـ /exec ويبدأ بـ https://script.google.com/macros/s/";
+    $("setupError").hidden = false;
+    return;
+  }
+  localStorage.setItem(BACKEND_KEY, url);
+  if (state.idToken && state.me) { show("appView"); loadAll(); }
+  else showLogin();
+});
+
+/* ---------- الاتصال بالـBackend ---------- */
+async function api(action, payload = {}) {
+  const url = backendUrl();
+  if (!url) throw new Error("رابط الـBackend مش مضبوط. افتح ⚙️ والصقه.");
+  let res;
+  try {
+    res = await fetch(url, {
+      method: "POST",
+      // text/plain عشان نتفادى CORS preflight مع Apps Script
+      headers: { "Content-Type": "text/plain;charset=utf-8" },
+      body: JSON.stringify({ action, idToken: state.idToken, ...payload }),
+    });
+  } catch (e) {
+    throw new Error("مش قادر أوصل للـBackend. اتأكد من الرابط ومن النت.");
+  }
+  let data;
+  try { data = await res.json(); }
+  catch (e) { throw new Error("رد الـBackend مش مفهوم. اتأكد إن النشر Web App وAccess: Anyone."); }
+  if (!data.ok) {
+    const err = new Error(data.message || "حصل خطأ.");
+    err.code = data.error;
+    throw err;
+  }
+  return data;
+}
+
+function setLoading(on) { $("loading").hidden = !on; }
+function showError(msg) {
+  $("appError").textContent = msg;
+  $("appError").hidden = !msg;
+  if (msg) $("appOk").hidden = true;
+}
+function showOk(msg) {
+  $("appOk").textContent = msg;
+  $("appOk").hidden = !msg;
+  if (msg) $("appError").hidden = true;
+  setTimeout(() => { $("appOk").hidden = true; }, 4000);
+}
+
+/* ---------- تسجيل الدخول ---------- */
+function showLogin() {
+  show("loginView");
+  initGoogleButton();
+}
+let gisReady = false;
+function initGoogleButton() {
+  if (!window.google || !google.accounts || !google.accounts.id) {
+    setTimeout(initGoogleButton, 300);
+    return;
+  }
+  if (!gisReady) {
+    google.accounts.id.initialize({
+      client_id: CFG.googleClientId,
+      callback: onCredential,
+    });
+    gisReady = true;
+  }
+  $("googleBtn").innerHTML = "";
+  google.accounts.id.renderButton($("googleBtn"), {
+    theme: "filled_blue", size: "large", text: "signin_with", locale: "ar", width: 300,
+  });
+}
+
+async function onCredential(response) {
+  state.idToken = response.credential;
+  $("loginError").hidden = true;
+  $("loginStatus").textContent = "جاري التحقق من حسابك ودورك…";
+  $("loginStatus").hidden = false;
+  try {
+    const data = await api("me");
+    state.me = data.user;
+    if (!ADMIN_ROLES.includes(state.me.role)) {
+      $("deniedText").textContent =
+        `حسابك (${state.me.email}) دوره ${state.me.role}` +
+        (state.me.group ? ` في Group ${state.me.group}` : "") +
+        "، والداشبورد دي لأدوار الإدارة بس: Owner وCO-Founder وTeam Manager وCadre Manager.";
+      show("deniedView");
+      return;
+    }
+    enterApp();
+  } catch (e) {
+    $("loginStatus").hidden = true;
+    $("loginError").textContent = e.message;
+    $("loginError").hidden = false;
+    state.idToken = null;
+  }
+}
+
+function logout() {
+  state.idToken = null;
+  state.me = null;
+  state.users = [];
+  state.groups = [];
+  $("logoutBtn").hidden = true;
+  $("userBadge").hidden = true;
+  if (window.google && google.accounts && google.accounts.id) google.accounts.id.disableAutoSelect();
+  showLogin();
+}
+$("logoutBtn").addEventListener("click", logout);
+$("deniedLogoutBtn").addEventListener("click", logout);
+
+function enterApp() {
+  $("userBadge").textContent = `${state.me.name} — ${state.me.role}`;
+  $("userBadge").hidden = false;
+  $("logoutBtn").hidden = false;
+  show("appView");
+  buildAddFormOptions();
+  loadAll();
+}
+
+/* ---------- تحميل البيانات ---------- */
+async function loadAll() {
+  setLoading(true);
+  showError("");
+  try {
+    const [usersData, groupsData] = await Promise.all([api("listUsers"), api("listGroups")]);
+    state.users = usersData.users;
+    state.groups = groupsData.groups;
+    renderUsers();
+    renderGroups();
+  } catch (e) {
+    if (e.code === "unauthorized") { logout(); return; }
+    showError(e.message);
+  } finally {
+    setLoading(false);
+  }
+}
+$("refreshBtn").addEventListener("click", loadAll);
+
+/* ---------- تبويبات ---------- */
+function setTab(which) {
+  $("tabUsers").classList.toggle("active", which === "users");
+  $("tabGroups").classList.toggle("active", which === "groups");
+  $("usersPane").hidden = which !== "users";
+  $("groupsPane").hidden = which !== "groups";
+}
+$("tabUsers").addEventListener("click", () => setTab("users"));
+$("tabGroups").addEventListener("click", () => setTab("groups"));
+
+/* ---------- قواعد واجهة متوافقة مع السيرفر ---------- */
+const isOwner = () => state.me && state.me.role === "Owner";
+const isHighRole = (role) => role === "Owner" || role === "CO-Founder";
+function assignableRoles() {
+  return isOwner() ? ROLES : ROLES.filter((r) => !isHighRole(r));
+}
+function groupOptions(selected, allowEmpty) {
+  let html = allowEmpty ? `<option value="">— من غير جروب —</option>` : "";
+  html += LETTERS.map((l) =>
+    `<option value="${l}" ${l === selected ? "selected" : ""}>Group ${l}</option>`).join("");
+  return html;
+}
+function roleOptions(selected) {
+  const roles = assignableRoles().includes(selected) ? assignableRoles() : [selected, ...assignableRoles()];
+  return roles.map((r) =>
+    `<option value="${r}" ${r === selected ? "selected" : ""}>${r}</option>`).join("");
+}
+
+/* ---------- إضافة مستخدم ---------- */
+function buildAddFormOptions() {
+  $("newRole").innerHTML = assignableRoles()
+    .map((r) => `<option value="${r}">${r}</option>`).join("");
+  $("newRole").value = "Coordinator";
+  $("newGroup").innerHTML = groupOptions("", true);
+}
+$("toggleAddUser").addEventListener("click", () => {
+  const form = $("addUserForm");
+  form.hidden = !form.hidden;
+  $("toggleAddUser").textContent = form.hidden ? "إظهار إضافة مستخدم" : "إخفاء إضافة مستخدم";
+});
+$("addUserForm").addEventListener("submit", async (ev) => {
+  ev.preventDefault();
+  const payload = {
+    name: $("newName").value.trim(),
+    email: $("newEmail").value.trim(),
+    role: $("newRole").value,
+    group: $("newGroup").value,
+  };
+  if ((payload.role === "Coordinator" || payload.role === "Cadre") && !payload.group) {
+    showError("اختار جروب للمستخدم، الجروب إلزامي للكوردينيتور والكادر.");
+    return;
+  }
+  setLoading(true);
+  try {
+    await api("addUser", payload);
+    showOk(`تمت إضافة ${payload.name} (${payload.role}${payload.group ? " / Group " + payload.group : ""}) ✅`);
+    $("addUserForm").reset();
+    buildAddFormOptions();
+    await loadAll();
+  } catch (e) {
+    showError(e.message);
+  } finally {
+    setLoading(false);
+  }
+});
+
+/* ---------- قائمة المستخدمين ---------- */
+$("userSearch").addEventListener("input", renderUsers);
+
+function escapeHtml(s) {
+  return String(s ?? "").replace(/[&<>"']/g, (c) =>
+    ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
+}
+
+function renderUsers() {
+  const q = $("userSearch").value.trim().toLowerCase();
+  const list = state.users.filter((u) =>
+    !q || [u.name, u.email, u.role, "group " + u.group].join(" ").toLowerCase().includes(q));
+  $("usersCount").textContent = `(${state.users.length})`;
+  $("usersEmpty").hidden = list.length > 0;
+
+  $("usersList").innerHTML = list.map((u) => {
+    const isSelf = u.email === state.me.email;
+    const lockedHigh = !isOwner() && isHighRole(u.role);
+    const editLocked = lockedHigh;
+    return `
+    <article class="user-card ${u.status !== "active" ? "disabled-user" : ""}" data-email="${escapeHtml(u.email)}">
+      <div class="user-head">
+        <div>
+          <div class="user-name">${escapeHtml(u.name)}${isSelf ? " (إنت)" : ""}</div>
+          <div class="user-email">${escapeHtml(u.email)}</div>
+        </div>
+        <div class="chips">
+          <span class="chip role">${escapeHtml(u.role)}</span>
+          ${u.group ? `<span class="chip">Group ${escapeHtml(u.group)}</span>` : ""}
+          <span class="chip ${u.status === "active" ? "" : "off"}">${u.status === "active" ? "نشط" : "موقوف"}</span>
+        </div>
+      </div>
+      <div class="user-edit">
+        <label class="field"><span>الاسم</span>
+          <input class="f-name" type="text" value="${escapeHtml(u.name)}" ${editLocked ? "disabled" : ""}></label>
+        <label class="field"><span>الدور</span>
+          <select class="f-role" ${editLocked || isSelf ? "disabled" : ""}>${roleOptions(u.role)}</select></label>
+        <label class="field"><span>الجروب</span>
+          <select class="f-group" ${editLocked ? "disabled" : ""}>${groupOptions(u.group, true)}</select></label>
+        <label class="field"><span>الحالة</span>
+          <select class="f-status" ${editLocked || isSelf ? "disabled" : ""}>
+            <option value="active" ${u.status === "active" ? "selected" : ""}>نشط</option>
+            <option value="disabled" ${u.status === "disabled" ? "selected" : ""}>موقوف</option>
+          </select></label>
+        <button class="btn primary save-user" type="button" ${editLocked ? "disabled" : ""}>حفظ</button>
+      </div>
+      ${lockedHigh ? `<p class="hint">🔒 المالك بس يقدر يعدّل Owner وCO-Founder.</p>` : ""}
+      ${isSelf ? `<p class="hint">دورك وحالتك مقفولين عليك، عشان محدش يرقّي نفسه.</p>` : ""}
+    </article>`;
+  }).join("");
+
+  document.querySelectorAll(".user-card .save-user").forEach((btn) => {
+    btn.addEventListener("click", () => saveUser(btn.closest(".user-card")));
+  });
+}
+
+async function saveUser(card) {
+  const email = card.dataset.email;
+  const payload = {
+    email,
+    name: card.querySelector(".f-name").value.trim(),
+    role: card.querySelector(".f-role").value,
+    group: card.querySelector(".f-group").value,
+    status: card.querySelector(".f-status").value,
+  };
+  if ((payload.role === "Coordinator" || payload.role === "Cadre") && !payload.group) {
+    showError("اختار جروب للمستخدم، الجروب إلزامي للكوردينيتور والكادر.");
+    return;
+  }
+  setLoading(true);
+  try {
+    await api("updateUser", payload);
+    showOk(`تم حفظ تعديلات ${payload.name} ✅`);
+    await loadAll();
+  } catch (e) {
+    showError(e.message);
+  } finally {
+    setLoading(false);
+  }
+}
+
+/* ---------- الجروبات ---------- */
+function renderGroups() {
+  $("groupsGrid").innerHTML = state.groups.map((g) => `
+    <article class="group-card" data-letter="${escapeHtml(g.letter)}">
+      <div class="group-head">
+        <span class="group-name">Group ${escapeHtml(g.letter)}</span>
+        <span class="chip ${g.status === "active" ? "" : "off"}">${g.status === "active" ? "الشيت مربوط" : "لسه من غير شيت"}</span>
+      </div>
+      ${g.sheetUrl
+        ? `<a href="${escapeHtml(g.sheetUrl)}" target="_blank" rel="noopener">فتح الشيت الجماعي ↗</a>`
+        : `<p class="hint">الكوردينيتور يقدر يضيف رابط شيته بنفسه، أو الصقه إنت هنا.</p>`}
+      <div class="group-edit">
+        <input class="g-url" type="url" dir="ltr" placeholder="https://docs.google.com/spreadsheets/d/…"
+               value="${escapeHtml(g.sheetUrl)}">
+        <button class="btn primary save-group" type="button">حفظ رابط Group ${escapeHtml(g.letter)}</button>
+      </div>
+      ${g.updatedBy ? `<p class="hint">آخر تحديث: ${escapeHtml(g.updatedBy)}</p>` : ""}
+    </article>`).join("");
+
+  document.querySelectorAll(".group-card .save-group").forEach((btn) => {
+    btn.addEventListener("click", () => saveGroup(btn.closest(".group-card")));
+  });
+}
+
+async function saveGroup(card) {
+  const letter = card.dataset.letter;
+  const sheetUrl = card.querySelector(".g-url").value.trim();
+  setLoading(true);
+  try {
+    await api("setGroupSheet", { letter, sheetUrl });
+    showOk(sheetUrl ? `تم ربط شيت Group ${letter} ✅` : `تم مسح رابط شيت Group ${letter}.`);
+    await loadAll();
+  } catch (e) {
+    showError(e.message);
+  } finally {
+    setLoading(false);
+  }
+}
+
+/* ---------- البداية ---------- */
+if (backendUrl()) showLogin();
+else openSetup();

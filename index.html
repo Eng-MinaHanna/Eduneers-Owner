@@ -1,0 +1,124 @@
+<!DOCTYPE html>
+<html lang="ar" dir="rtl">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>داشبورد المالك — Eduneers</title>
+<meta name="description" content="إدارة مستخدمين وجروبات منظومة Eduneers: الأدوار والجروبات A-Z وروابط الشيتات المركزية.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Cairo:wght@400;600;700;800&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="styles.css">
+<script src="https://accounts.google.com/gsi/client" async defer></script>
+<script src="config.js"></script>
+</head>
+<body>
+<header class="topbar">
+  <div class="brand">
+    <div class="logo" aria-hidden="true">👑</div>
+    <div>
+      <h1>داشبورد المالك</h1>
+      <p>Eduneers — المستخدمين والأدوار والجروبات</p>
+    </div>
+  </div>
+  <div class="top-actions">
+    <span id="userBadge" class="user-badge" hidden></span>
+    <button id="settingsBtn" class="btn ghost" type="button" title="إعدادات الـBackend">⚙️</button>
+    <button id="themeBtn" class="btn ghost" type="button" title="الوضع الليلي">🌙</button>
+    <button id="logoutBtn" class="btn ghost" type="button" hidden>خروج</button>
+  </div>
+</header>
+
+<main>
+  <!-- إعداد الـBackend أول مرة -->
+  <section id="setupView" class="card center-card" hidden>
+    <div class="big-emoji" aria-hidden="true">🔌</div>
+    <h2>وصّل الـBackend الأول</h2>
+    <p>الصق رابط الـWeb App اللي طلعلك بعد نشر كود الـApps Script
+       (شكله <span dir="ltr">https://script.google.com/macros/s/…/exec</span>).
+       الرابط هيتحفظ على الجهاز ده بس، وتقدر تغيّره بعدين من ⚙️.</p>
+    <label class="field">
+      <span>رابط الـBackend</span>
+      <input id="backendUrlInput" type="url" dir="ltr" placeholder="https://script.google.com/macros/s/…/exec">
+    </label>
+    <button id="saveBackendBtn" class="btn primary big" type="button">حفظ ومتابعة</button>
+    <p id="setupError" class="error" hidden></p>
+  </section>
+
+  <!-- تسجيل الدخول -->
+  <section id="loginView" class="card center-card" hidden>
+    <div class="big-emoji" aria-hidden="true">👑</div>
+    <h2>أهلاً بيك</h2>
+    <p>سجّل دخول بحساب جوجل المسجل في المنظومة بدور إداري
+       (Owner أو CO-Founder أو Team Manager أو Cadre Manager).</p>
+    <div id="googleBtn" class="google-btn"></div>
+    <p id="loginStatus" class="hint" hidden></p>
+    <p id="loginError" class="error" hidden></p>
+  </section>
+
+  <!-- رفض الدخول -->
+  <section id="deniedView" class="card center-card" hidden>
+    <div class="big-emoji" aria-hidden="true">⛔</div>
+    <h2>مش مسموح تدخل الداشبورد</h2>
+    <p id="deniedText"></p>
+    <button id="deniedLogoutBtn" class="btn primary" type="button">تسجيل دخول بحساب تاني</button>
+  </section>
+
+  <!-- الداشبورد -->
+  <section id="appView" hidden>
+    <div class="toolbar card">
+      <div class="tabs" role="tablist">
+        <button id="tabUsers" class="tab active" type="button">المستخدمين</button>
+        <button id="tabGroups" class="tab" type="button">الجروبات A-Z</button>
+      </div>
+      <button id="refreshBtn" class="btn ghost" type="button">↻ تحديث</button>
+    </div>
+
+    <p id="appError" class="error card" hidden></p>
+    <p id="appOk" class="ok card" hidden></p>
+
+    <!-- المستخدمين -->
+    <div id="usersPane">
+      <div class="card">
+        <div class="pane-head">
+          <h2>المستخدمين <span id="usersCount" class="count"></span></h2>
+          <button id="toggleAddUser" class="btn small ghost" type="button">إظهار إضافة مستخدم</button>
+        </div>
+        <label class="search">
+          <span aria-hidden="true">🔍</span>
+          <input id="userSearch" type="search" placeholder="ابحث بالاسم أو الإيميل أو الدور…">
+        </label>
+
+        <form id="addUserForm" class="add-form" hidden>
+          <label class="field"><span>الاسم</span>
+            <input id="newName" type="text" required placeholder="اسم المستخدم"></label>
+          <label class="field"><span>الإيميل (حساب جوجل)</span>
+            <input id="newEmail" type="email" dir="ltr" required placeholder="name@gmail.com"></label>
+          <label class="field"><span>الدور</span>
+            <select id="newRole"></select></label>
+          <label class="field"><span>الجروب</span>
+            <select id="newGroup"></select></label>
+          <button class="btn primary" type="submit">إضافة المستخدم</button>
+          <p class="hint">الجروب إلزامي للكوردينيتور والكادر، واختياري لأدوار الإدارة.</p>
+        </form>
+      </div>
+      <div id="usersList" class="users-list"></div>
+      <p id="usersEmpty" class="hint center" hidden>مفيش مستخدمين مطابقين للبحث.</p>
+    </div>
+
+    <!-- الجروبات -->
+    <div id="groupsPane" hidden>
+      <div class="card">
+        <h2>الجروبات وروابط الشيتات المركزية</h2>
+        <p class="hint">كل جروب له شيت جماعي مركزي واحد هو مصدر الحقيقة،
+           والمزامنة بتحدّث ملفات الطلاب الفردية منه. الصق رابط الشيت هنا.</p>
+      </div>
+      <div id="groupsGrid" class="groups-grid"></div>
+    </div>
+  </section>
+
+  <p id="loading" class="loading" hidden>جاري التحميل…</p>
+</main>
+
+<script src="app.js"></script>
+</body>
+</html>
