@@ -197,3 +197,33 @@ input:focus,select:focus,textarea:focus{border-color:#6d28d9 !important;
 .load-bar-text{margin-top:8px;font-weight:800;text-align:center}
 .load-bar.done .load-bar-fill{background:linear-gradient(90deg,#16a34a,#0ea5a4)}
 .load-bar.fail .load-bar-fill{background:linear-gradient(90deg,#dc2626,#f97316)}
+/* إصلاح توافق Bootstrap مع ثيم المنصة */
+body{margin:0}
+h1,h2,h3{color:inherit}
+.card{display:block;padding:22px;margin-bottom:18px}
+.topbar{display:flex;align-items:center;justify-content:space-between;gap:14px;
+  padding:14px 22px;position:sticky;top:0;z-index:80}
+.brand{display:flex;align-items:center;gap:14px}
+.brand h1{font-size:24px;margin:0;font-weight:900}
+.brand p{margin:2px 0 0;opacity:.75;font-weight:700}
+.logo{width:52px;height:52px;display:grid;place-items:center;font-size:26px;flex:none}
+.top-actions{display:flex;align-items:center;gap:10px;flex-wrap:wrap}
+main{padding:22px 18px 56px;margin:0 auto}
+select,input,textarea{color:inherit}
+[data-bs-theme="dark"] select,[data-bs-theme="dark"] input,[data-bs-theme="dark"] textarea{
+  background-color:#0b1224;color:#e8eefc}
+[data-bs-theme="dark"] .hint{color:#94a3b8}
+[data-bs-theme="dark"] body{background-color:#070b16;color:#e8eefc}
+body.dark,body.dark-mode{background-color:#070b16;color:#e8eefc}
+body.dark .card,body.dark-mode .card{background:rgba(15,23,42,.92);color:#e8eefc}
+.lecture-card select{margin:0 auto}
+.chips{display:flex;flex-wrap:wrap;gap:8px;justify-content:center;margin-top:16px}
+.chip{font-family:inherit;font-weight:800;padding:8px 16px;cursor:pointer;
+  background:rgba(127,127,127,.12);color:inherit;border:1px solid rgba(127,127,127,.35)}
+.tabs-container,.top-tabs{display:flex;gap:10px;flex-wrap:wrap}
+.tab-item,.top-tab,.tab{flex:1;min-width:140px;padding:14px;font-size:16px;cursor:pointer;
+  background:rgba(127,127,127,.10);color:inherit;border:1px solid rgba(127,127,127,.3)}
+.btn.ghost{background:rgba(127,127,127,.14);color:inherit;border:1px solid rgba(127,127,127,.3)}
+a{color:#8b5cf6}
+[data-bs-theme="dark"] a{color:#c4b5fd}
+table{color:inherit}
