@@ -117,3 +117,5 @@ input:focus, select:focus { outline: 2px solid var(--accent); outline-offset: 1p
 .users-section { margin: 18px 2px 8px; font-size: 15px; font-weight: 800; color: var(--muted, #666); }
 
 .audit-row{padding:10px 0;border-bottom:1px solid var(--border)}
+
+[hidden]{display:none !important}
