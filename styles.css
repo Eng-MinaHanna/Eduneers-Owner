@@ -323,3 +323,19 @@ main{max-width:100% !important;width:100% !important;padding-inline:22px !import
     inset-inline:0 !important;width:100% !important;margin:0 !important;order:initial !important}
   main{padding-bottom:110px !important}
 }
+/* تابات واضحة في الفاتح والداكن والفون */
+.tab-item,.top-tab,.tab{color:#1c2333 !important;background:#eef1f8 !important}
+.tab-item.active,.top-tab.active,.tab.active{color:#fff !important;
+  background:linear-gradient(135deg,#0891b2,#6d28d9) !important}
+body.dark .tab-item,body.dark .top-tab,body.dark .tab,
+body.dark-mode .tab-item,body.dark-mode .top-tab,body.dark-mode .tab{
+  color:#e8eefc !important;background:rgba(15,23,42,.92) !important}
+body.dark .tab-item.active,body.dark .top-tab.active,body.dark .tab.active,
+body.dark-mode .tab-item.active,body.dark-mode .top-tab.active,body.dark-mode .tab.active{
+  color:#fff !important;background:linear-gradient(135deg,#0891b2,#6d28d9) !important}
+@media (max-width: 820px){
+  .tabs-container,.top-tabs{position:fixed !important;top:auto !important;bottom:0 !important;
+    inset-inline:0 !important;z-index:130 !important;background:rgba(255,255,255,.96) !important}
+  body.dark .tabs-container,body.dark .top-tabs,
+  body.dark-mode .tabs-container,body.dark-mode .top-tabs{background:rgba(10,17,34,.96) !important}
+}
