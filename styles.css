@@ -237,3 +237,12 @@ main{max-width:none;width:100%}
 body.dark .tabs-container,body.dark-mode .tabs-container,
 body.dark .top-tabs,body.dark-mode .top-tabs{background:rgba(10,17,34,.88)}
 .circuit-bg{position:fixed;inset:0;height:100dvh}
+/* إصلاح نهائي: خلفية واحدة وشاشة كاملة */
+body{background:#070b16 !important}
+body:not(.dark):not(.dark-mode){background:var(--bs-body-bg,#f6f7fb) !important}
+.circuit-bg{display:none !important}
+main{max-width:100% !important;width:100% !important;padding-inline:22px !important}
+.narrow{max-width:900px !important}
+.lecture-card{width:100%}
+.topbar{flex-wrap:wrap}
+.tabs-container,.top-tabs{width:100%;order:3;margin-top:12px}
