@@ -227,3 +227,13 @@ body.dark .card,body.dark-mode .card{background:rgba(15,23,42,.92);color:#e8eefc
 a{color:#8b5cf6}
 [data-bs-theme="dark"] a{color:#c4b5fd}
 table{color:inherit}
+/* شاشة كاملة وتابات في البار وخلفية من غير قطع */
+html{min-height:100%}
+body{min-height:100dvh;background-attachment:fixed}
+main{max-width:none;width:100%}
+.tabs-container,.top-tabs{position:sticky;top:76px;z-index:75;padding:10px;
+  border-radius:18px;background:color-mix(in srgb,var(--bs-body-bg,#0b1224) 88%,transparent);
+  backdrop-filter:blur(14px);border:1px solid rgba(109,40,217,.18);margin-bottom:18px}
+body.dark .tabs-container,body.dark-mode .tabs-container,
+body.dark .top-tabs,body.dark-mode .top-tabs{background:rgba(10,17,34,.88)}
+.circuit-bg{position:fixed;inset:0;height:100dvh}
