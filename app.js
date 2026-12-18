@@ -6,11 +6,13 @@
 const CFG = window.EDUNEERS_OWNER_CONFIG || {};
 const ROLES = ["Owner", "CO-Founder", "Team Manager", "Cadre Manager", "Coordinator", "Cadre"];
 const ADMIN_ROLES = ["Owner", "CO-Founder", "Team Manager", "Cadre Manager"];
+const WRITE_ROLES = ["Owner", "CO-Founder", "Team Manager"]; // Cadre Manager متابعة بس
 const LETTERS = "ABCDEFGHIJKLMNOPQRSTUVWXYZ".split("");
 const BACKEND_KEY = "eduneers_backend_url";
 const THEME_KEY = "eduneers_owner_theme";
 const SESSION_KEY = "eduneers_session_token";
 const IDTOKEN_KEY = "eduneers_id_token_fallback";
+const CACHE_KEY = "eduneers_dashboard_cache";
 
 const $ = (id) => document.getElementById(id);
 const state = { idToken: null, sessionToken: null, me: null, users: [], groups: [] };
@@ -39,6 +41,22 @@ function idTokenAlive(token) {
     return payload.exp && payload.exp * 1000 > Date.now() + 30000;
   } catch (e) { return false; }
 }
+
+/* نسخة محلية من آخر بيانات معروفة، عشان تحديث الصفحة يدخّلك على طول
+   من غير شاشة دخول، والتحقق من السيرفر يحصل في الخلفية. لو الحساب
+   اتشال أو اتوقف، السيرفر هيقول وساعتها بس نخرّجك. */
+function saveCache() {
+  try {
+    localStorage.setItem(CACHE_KEY, JSON.stringify(
+      { me: state.me, users: state.users, groups: state.groups }));
+  } catch (e) { /* التخزين مليان أو مقفول: الداشبورد تشتغل من غير كاش */ }
+}
+function readCache() {
+  try { return JSON.parse(localStorage.getItem(CACHE_KEY) || "null"); }
+  catch (e) { return null; }
+}
+function clearCache() { localStorage.removeItem(CACHE_KEY); }
+const canWrite = () => state.me && WRITE_ROLES.includes(state.me.role);
 
 /* ---------- الثيم ---------- */
 function applyTheme(theme) {
@@ -141,9 +159,10 @@ function initGoogleButton() {
   });
 }
 
-function handleMe(data) {
+function handleMe(data, opts = {}) {
   state.me = data.user;
   $("loginStatus").hidden = true;
+  saveCache();
   if (!ADMIN_ROLES.includes(state.me.role)) {
     $("deniedText").textContent =
       `حسابك (${state.me.email}) دوره ${state.me.role}` +
@@ -152,7 +171,7 @@ function handleMe(data) {
     show("deniedView");
     return;
   }
-  enterApp();
+  enterApp(opts);
 }
 
 async function onCredential(response) {
@@ -183,45 +202,80 @@ async function onCredential(response) {
   }
 }
 
-/* عند فتح الصفحة أو تحديثها: لو فيه جلسة محفوظة ادخل على طول. */
+/* عند فتح الصفحة أو تحديثها: ادخل فوراً من النسخة المحلية من غير ما
+   تعدي على شاشة الدخول، واتحقق من السيرفر في الخلفية. الخروج القسري
+   بيحصل بس لو السيرفر قال الحساب اتشال أو اتوقف أو الجلسة اتلغت. */
+const ACCOUNT_PROBLEM = "يوجد مشكلة في حسابك، برجاء الرجوع إلى المالك.";
+function forceOut(message) {
+  clearStoredAuth();
+  clearCache();
+  state.me = null;
+  state.users = [];
+  state.groups = [];
+  $("logoutBtn").hidden = true;
+  $("userBadge").hidden = true;
+  showLogin();
+  $("loginStatus").hidden = true;
+  $("loginError").textContent = message || ACCOUNT_PROBLEM;
+  $("loginError").hidden = false;
+}
+const isAccountGone = (e) =>
+  ["unauthorized", "not_registered", "disabled"].includes(e.code);
+
 async function restoreOrLogin() {
   const session = localStorage.getItem(SESSION_KEY);
   const fallback = localStorage.getItem(IDTOKEN_KEY);
   if (!session && !(fallback && idTokenAlive(fallback))) {
     clearStoredAuth();
+    clearCache();
     showLogin();
     return;
   }
-  show("loginView");
-  initGoogleButton();
-  $("loginError").hidden = true;
-  $("loginStatus").textContent = "جاري استرجاع جلستك…";
-  $("loginStatus").hidden = false;
+  if (session) saveSession(session);
+  else state.idToken = fallback;
+
+  const cache = readCache();
+  const instant = !!(cache && cache.me);
+  if (instant) {
+    // دخول فوري بالبيانات المحلية، من غير أي شاشة وسيطة.
+    state.users = cache.users || [];
+    state.groups = cache.groups || [];
+    handleMe({ user: cache.me }, { skipLoad: true });
+    if (ADMIN_ROLES.includes(state.me.role)) { renderUsers(); renderGroups(); }
+  } else {
+    show("loginView");
+    initGoogleButton();
+    $("loginError").hidden = true;
+    $("loginStatus").textContent = "جاري التحقق من حسابك…";
+    $("loginStatus").hidden = false;
+  }
+
+  // التحقق الحقيقي في الخلفية
   try {
-    if (session) {
-      saveSession(session);
-      handleMe(await api("me"));
-      return;
+    if (!session) {
+      // جلسة مؤقتة قديمة: رقّيها لجلسة دائمة لو الـBackend اتحدّث.
+      try {
+        const data = await api("login");
+        saveSession(data.sessionToken);
+        saveIdTokenFallback(null);
+        state.idToken = null;
+        handleMe(data);
+        return;
+      } catch (e) {
+        if (e.code !== "unknown_action") throw e;
+      }
     }
-    // جلسة مؤقتة قديمة: حاول ترقيتها لجلسة دائمة لو الـBackend اتحدّث.
-    state.idToken = fallback;
-    try {
-      const data = await api("login");
-      saveSession(data.sessionToken);
-      saveIdTokenFallback(null);
-      state.idToken = null;
-      handleMe(data);
-    } catch (e) {
-      if (e.code !== "unknown_action") throw e;
-      handleMe(await api("me"));
-    }
+    handleMe(await api("me"));
   } catch (e) {
-    $("loginStatus").hidden = true;
-    if (["unauthorized", "not_registered", "disabled"].includes(e.code)) {
-      clearStoredAuth();
+    if (isAccountGone(e)) { forceOut(ACCOUNT_PROBLEM); return; }
+    // مشكلة شبكة أو سيرفر: ما نخرّجكش، خليك جوه بالبيانات المحلية.
+    if (instant && ADMIN_ROLES.includes(state.me.role)) {
+      showError("مش قادر أتحقق من السيرفر دلوقتي، دي آخر بيانات محفوظة عندك. " + e.message);
+    } else {
+      $("loginStatus").hidden = true;
+      $("loginError").textContent = e.message;
+      $("loginError").hidden = false;
     }
-    $("loginError").textContent = e.message;
-    $("loginError").hidden = false;
   }
 }
 
@@ -229,6 +283,7 @@ async function logout() {
   // إلغاء الجلسة في السيرفر الأول، وبعدين مسحها من المتصفح.
   try { if (state.sessionToken) await api("logout"); } catch (e) { /* امسح محلياً على أي حال */ }
   clearStoredAuth();
+  clearCache();
   state.me = null;
   state.users = [];
   state.groups = [];
@@ -240,13 +295,17 @@ async function logout() {
 $("logoutBtn").addEventListener("click", logout);
 $("deniedLogoutBtn").addEventListener("click", logout);
 
-function enterApp() {
-  $("userBadge").textContent = `${state.me.name} — ${state.me.role}`;
+function enterApp(opts = {}) {
+  $("userBadge").textContent =
+    `${state.me.name} — ${state.me.role}` + (canWrite() ? "" : " (متابعة بس)");
   $("userBadge").hidden = false;
   $("logoutBtn").hidden = false;
+  // الـCadre Manager يشوف ويتابع بس: مفيش إضافة ولا تعديل.
+  $("toggleAddUser").hidden = !canWrite();
+  if (!canWrite()) $("addUserForm").hidden = true;
   show("appView");
   buildAddFormOptions();
-  loadAll();
+  if (!opts.skipLoad) loadAll();
 }
 
 /* ---------- تحميل البيانات ---------- */
@@ -257,10 +316,11 @@ async function loadAll() {
     const [usersData, groupsData] = await Promise.all([api("listUsers"), api("listGroups")]);
     state.users = usersData.users;
     state.groups = groupsData.groups;
+    saveCache();
     renderUsers();
     renderGroups();
   } catch (e) {
-    if (e.code === "unauthorized") { logout(); return; }
+    if (isAccountGone(e)) { forceOut(ACCOUNT_PROBLEM); return; }
     showError(e.message);
   } finally {
     setLoading(false);
@@ -380,7 +440,7 @@ function renderUsers() {
     lastSection = section;
     const isSelf = u.email === state.me.email;
     const lockedHigh = !isOwner() && isHighRole(u.role);
-    const editLocked = lockedHigh;
+    const editLocked = lockedHigh || !canWrite();
     return heading + `
     <article class="user-card ${u.status !== "active" ? "disabled-user" : ""}" data-email="${escapeHtml(u.email)}">
       <div class="user-head">
@@ -408,7 +468,8 @@ function renderUsers() {
           </select></label>
         <button class="btn primary save-user" type="button" ${editLocked ? "disabled" : ""}>حفظ</button>
       </div>
-      ${lockedHigh ? `<p class="hint">🔒 المالك بس يقدر يعدّل Owner وCO-Founder.</p>` : ""}
+      ${!canWrite() ? `<p class="hint">👁️ دورك متابعة بس، التعديل للمالك والكوفاوندر والتيم مانجر.</p>`
+        : lockedHigh ? `<p class="hint">🔒 المالك بس يقدر يعدّل Owner وCO-Founder.</p>` : ""}
       ${isSelf ? `<p class="hint">دورك وحالتك مقفولين عليك، عشان محدش يرقّي نفسه.</p>` : ""}
     </article>`;
   }).join("");
@@ -454,11 +515,11 @@ function renderGroups() {
       ${g.sheetUrl
         ? `<a href="${escapeHtml(g.sheetUrl)}" target="_blank" rel="noopener">فتح الشيت الجماعي ↗</a>`
         : `<p class="hint">الكوردينيتور يقدر يضيف رابط شيته بنفسه، أو الصقه إنت هنا.</p>`}
-      <div class="group-edit">
+      ${canWrite() ? `<div class="group-edit">
         <input class="g-url" type="url" dir="ltr" placeholder="https://docs.google.com/spreadsheets/d/…"
                value="${escapeHtml(g.sheetUrl)}">
         <button class="btn primary save-group" type="button">حفظ رابط Group ${escapeHtml(g.letter)}</button>
-      </div>
+      </div>` : ""}
       ${g.updatedBy ? `<p class="hint">آخر تحديث: ${escapeHtml(g.updatedBy)}</p>` : ""}
     </article>`).join("");
 

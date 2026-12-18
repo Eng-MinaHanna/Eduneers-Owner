@@ -18,6 +18,9 @@ var CLIENT_ID = '1063537921701-5amqoj2gj4vp0ospec6i8fnm82ln9snu.apps.googleuserc
 
 var ROLES = ['Owner', 'CO-Founder', 'Team Manager', 'Cadre Manager', 'Coordinator', 'Cadre'];
 var ADMIN_ROLES = ['Owner', 'CO-Founder', 'Team Manager', 'Cadre Manager'];
+// اللي يضيف ويعدّل ويوقف: المالك والكوفاوندر والتيم مانجر بس.
+// الـCadre Manager متابعة بس: يشوف القوائم وميلمسش حاجة.
+var WRITE_ROLES = ['Owner', 'CO-Founder', 'Team Manager'];
 var GROUP_LETTERS = 'ABCDEFGHIJKLMNOPQRSTUVWXYZ'.split('');
 
 var USERS_HEADERS = ['email', 'name', 'role', 'group', 'status', 'addedBy', 'createdAt', 'updatedAt'];
@@ -247,6 +250,7 @@ function actionLogout_(actor, body) {
 /* ===================== الصلاحيات ===================== */
 
 function isAdmin_(user) { return ADMIN_ROLES.indexOf(user.role) !== -1; }
+function canWrite_(user) { return WRITE_ROLES.indexOf(user.role) !== -1; }
 function isOwner_(user) { return user.role === 'Owner'; }
 function isHighRole_(role) { return role === 'Owner' || role === 'CO-Founder'; }
 
@@ -284,6 +288,7 @@ function actionMe_(actor) {
     ok: true,
     user: publicUser_(actor),
     isAdmin: isAdmin_(actor),
+    canWrite: canWrite_(actor),
     group: group ? publicGroup_(group) : null
   };
 }
@@ -321,7 +326,7 @@ function validGroup_(group, role) {
 }
 
 function actionAddUser_(actor, body) {
-  if (!isAdmin_(actor)) return deny_('إضافة المستخدمين للإدارة بس.');
+  if (!canWrite_(actor)) return deny_('إضافة المستخدمين للمالك والكوفاوندر والتيم مانجر بس. الـCadre Manager متابعة بس.');
 
   var email = String(body.email || '').trim().toLowerCase();
   var name = String(body.name || '').trim();
@@ -348,7 +353,7 @@ function actionAddUser_(actor, body) {
 }
 
 function actionUpdateUser_(actor, body) {
-  if (!isAdmin_(actor)) return deny_('تعديل المستخدمين للإدارة بس.');
+  if (!canWrite_(actor)) return deny_('تعديل المستخدمين للمالك والكوفاوندر والتيم مانجر بس. الـCadre Manager متابعة بس.');
 
   var email = String(body.email || '').trim().toLowerCase();
   var target = findUser_(email);
@@ -406,8 +411,8 @@ function actionSetGroupSheet_(actor, body) {
   if (GROUP_LETTERS.indexOf(letter) === -1) {
     return { ok: false, error: 'invalid', message: 'جروب غير معروف.' };
   }
-  // الإدارة لأي جروب، والكوردينيتور لجروبه هو بس، والكادر ممنوع.
-  var allowed = isAdmin_(actor) ||
+  // أصحاب صلاحية التعديل لأي جروب، والكوردينيتور لجروبه هو بس، والباقي ممنوع (منهم Cadre Manager: متابعة بس).
+  var allowed = canWrite_(actor) ||
     (actor.role === 'Coordinator' && actor.group === letter);
   if (!allowed) return deny_('مش مسموح تعدّل رابط شيت الجروب ده.');
 
