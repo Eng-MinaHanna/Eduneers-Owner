@@ -45,6 +45,7 @@ function setup() {
   ensureSheet_(ss, 'StudentFiles', STUDENT_FILES_HEADERS);
   ensureSheet_(ss, 'Settings', ['key', 'value', 'updatedBy', 'updatedAt']);
   ensureSheet_(ss, 'Notifications', ['id', 'email', 'message', 'createdAt', 'read']);
+  ensureSheet_(ss, 'Announcements', ['id', 'message', 'createdBy', 'createdAt', 'status']);
   applyDropdowns_(ss);
 
   var groups = readRows_('Groups');
@@ -171,6 +172,9 @@ function doPost(e) {
       case 'listNotifications': result = actionListNotifications_(actor); break;
       case 'markNotificationsRead': result = actionMarkNotificationsRead_(actor); break;
       case 'markAttendance': result = actionMarkAttendance_(actor, body); break;
+      case 'bulkSet': result = actionBulkSet_(actor, body); break;
+      case 'postAnnouncement': result = actionPostAnnouncement_(actor, body); break;
+      case 'listAnnouncements': result = actionListAnnouncements_(); break;
       case 'listStudentFiles': result = actionListStudentFiles_(actor, body); break;
       case 'setStudentFile': result = actionSetStudentFile_(actor, body); break;
       case 'deleteStudentFile': result = actionDeleteStudentFile_(actor, body); break;
@@ -708,6 +712,69 @@ function actionListAudit_(actor) {
 var ATTENDANCE_TASK_COLS = {1:'G',2:'H',3:'J',4:'K',5:'M',6:'N',7:'P',8:'Q',9:'R',10:'S',
   11:'V',12:'W',13:'Y',14:'Z',15:'AC',16:'AD',17:'AE'};
 
+var BULK_COMPONENTS = { main: 0, attendance: 1, feedback: 2, attitude: 3, quiz: 4, bonus: 5 };
+function actionBulkSet_(actor, body) {
+  if (!canWrite_(actor) && actor.role !== 'Coordinator') {
+    return deny_('الأدوات الجماعية للكوردينيتور والإدارة بس.');
+  }
+  var letter = actor.role === 'Coordinator'
+    ? String(actor.group || '').toUpperCase()
+    : String(body.group || body.letter || '').toUpperCase();
+  var task = Number(body.task);
+  var component = String(body.component || '');
+  var value = Number(body.value);
+  if (GROUP_LETTERS.indexOf(letter) === -1) return { ok: false, error: 'invalid', message: 'اختار الجروب.' };
+  if (!(task >= 1 && task <= 17)) return { ok: false, error: 'invalid', message: 'اختار التاسك.' };
+  if (!(component in BULK_COMPONENTS)) return { ok: false, error: 'invalid', message: 'اختار نوع الدرجة.' };
+  if (isNaN(value) || value < 0) return { ok: false, error: 'invalid', message: 'القيمة لازم تكون رقم صفر أو أكتر.' };
+  if (component === 'main' && value > 70) return { ok: false, error: 'invalid', message: 'درجة التاسك من 70.' };
+  if (component === 'attendance' && value > 15) return { ok: false, error: 'invalid', message: 'الحضور من 15.' };
+  if ((component === 'feedback' || component === 'attitude') && value > 5) {
+    return { ok: false, error: 'invalid', message: 'الدرجة دي من 5.' };
+  }
+  if (globalCancelledTasks_().indexOf(task) !== -1) {
+    return { ok: false, error: 'cancelled', message: 'التاسك ده ملغي، مفيش درجات بتتسجل فيه.' };
+  }
+  if (globalOnlineTasks_().indexOf(task) !== -1) {
+    return { ok: false, error: 'online', message: 'المحاضرة دي أونلاين، الدرجات مقفولة فيها.' };
+  }
+  var group = findGroup_(letter);
+  if (!group || !group.sheetId) return { ok: false, error: 'no_sheet', message: 'شيت الجروب لسه مش مربوط.' };
+  var sh = SpreadsheetApp.openById(group.sheetId).getSheetByName('grade sheet');
+  if (!sh) return { ok: false, error: 'no_sheet', message: 'تاب grade sheet مش موجود في شيت الجروب.' };
+  var codes = sh.getRange('B3:B1000').getValues();
+  var col = ATTENDANCE_TASK_COLS[task];
+  var count = 0;
+  for (var i = 0; i < codes.length; i += 7) {
+    if (/^[A-Z]\d+EDUR\d+$/.test(String(codes[i][0] || '').trim().toUpperCase())) {
+      sh.getRange(col + (i + 3 + BULK_COMPONENTS[component])).setValue(value);
+      count++;
+    }
+  }
+  audit_(actor.email, 'bulkSet', 'Group ' + letter,
+    component + ' Task ' + task + ' = ' + value + ' (' + count + ' طالب)');
+  return { ok: true, group: letter, task: task, component: component, value: value, count: count };
+}
+function actionPostAnnouncement_(actor, body) {
+  if (actor.role !== 'Owner' && actor.role !== 'Team Manager') {
+    return deny_('الإعلانات للمالك أو التيم مانجر بس.');
+  }
+  var message = String(body.message || '').trim();
+  if (!message) return { ok: false, error: 'invalid', message: 'اكتب نص الإعلان.' };
+  ensureSheet_(SpreadsheetApp.getActiveSpreadsheet(), 'Announcements',
+    ['id', 'message', 'createdBy', 'createdAt', 'status']);
+  appendRow_('Announcements', [Utilities.getUuid(), message, actor.email, new Date().toISOString(), 'active']);
+  audit_(actor.email, 'postAnnouncement', '', message);
+  return { ok: true };
+}
+function actionListAnnouncements_() {
+  var rows = [];
+  try { rows = readRows_('Announcements'); } catch (e) { rows = []; }
+  return { ok: true, announcements: rows
+    .filter(function (r) { return r.status === 'active'; })
+    .slice(-10).reverse()
+    .map(function (r) { return { message: r.message, createdBy: r.createdBy, createdAt: r.createdAt }; }) };
+}
 function actionMarkAttendance_(actor, body) {
   var letter = isAdmin_(actor)
     ? String(body.letter || actor.group || '').trim().toUpperCase()

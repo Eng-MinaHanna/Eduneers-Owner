@@ -356,7 +356,8 @@ const ACTION_AR = {
   setGroupSheet: "ربط شيت جروب", setGroupRound: "تحديد راوند جروب",
   setStudentFile: "ربط ملف طالب فردي", deleteStudentFile: "حذف رابط ملف طالب",
   setOnlineTasks: "تحديد محاضرات أونلاين", setCancelledTasks: "إلغاء تاسكات",
-  markAttendance: "تسجيل حضور",
+  markAttendance: "تسجيل حضور", bulkSet: "درجة للكل مرة واحدة",
+  postAnnouncement: "نشر إعلان",
 };
 function describeAudit(r) {
   const tasks = String(r.details || "").split(",").filter(Boolean)
