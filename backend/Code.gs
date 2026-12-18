@@ -24,7 +24,7 @@ var WRITE_ROLES = ['Owner', 'CO-Founder', 'Team Manager'];
 var GROUP_LETTERS = 'ABCDEFGHIJKLMNOPQRSTUVWXYZ'.split('');
 
 var USERS_HEADERS = ['email', 'name', 'role', 'group', 'status', 'addedBy', 'createdAt', 'updatedAt'];
-var GROUPS_HEADERS = ['letter', 'sheetUrl', 'sheetId', 'status', 'updatedBy', 'updatedAt', 'syncUrl', 'round'];
+var GROUPS_HEADERS = ['letter', 'sheetUrl', 'sheetId', 'status', 'updatedBy', 'updatedAt', 'syncUrl', 'round', 'onlineTasks'];
 var STUDENT_FILES_HEADERS = ['code', 'group', 'fileId', 'fileUrl', 'updatedBy', 'updatedAt'];
 var DEFAULT_ROUND = '11'; // الراوند الحالية، المالك يقدر يغيرها لكل جروب من الداشبورد
 var AUDIT_HEADERS = ['timestamp', 'actorEmail', 'action', 'target', 'details'];
@@ -163,6 +163,7 @@ function doPost(e) {
       case 'updateUser': result = actionUpdateUser_(actor, body); break;
       case 'setGroupSheet': result = actionSetGroupSheet_(actor, body); break;
       case 'setGroupRound': result = actionSetGroupRound_(actor, body); break;
+      case 'setOnlineTasks': result = actionSetOnlineTasks_(actor, body); break;
       case 'listStudentFiles': result = actionListStudentFiles_(actor, body); break;
       case 'setStudentFile': result = actionSetStudentFile_(actor, body); break;
       case 'deleteStudentFile': result = actionDeleteStudentFile_(actor, body); break;
@@ -286,6 +287,7 @@ function publicGroup_(g) {
     letter: g.letter, name: 'Group ' + g.letter,
     sheetUrl: g.sheetUrl, sheetId: g.sheetId, status: g.status,
     syncUrl: g.syncUrl || '', round: g.round || DEFAULT_ROUND,
+    onlineTasks: parseOnlineTasks_(g.onlineTasks),
     updatedBy: g.updatedBy, updatedAt: g.updatedAt
   };
 }
@@ -450,7 +452,7 @@ function actionSetGroupSheet_(actor, body) {
 
   var now = new Date().toISOString();
   var status = sheetUrl ? 'active' : 'empty';
-  writeRow_('Groups', group._row, [letter, sheetUrl, sheetId, status, actor.email, now, syncUrl, group.round || DEFAULT_ROUND]);
+  writeRow_('Groups', group._row, [letter, sheetUrl, sheetId, status, actor.email, now, syncUrl, group.round || DEFAULT_ROUND, group.onlineTasks || '']);
   audit_(actor.email, 'setGroupSheet', 'Group ' + letter, sheetUrl || '(تم مسح الرابط)');
   return { ok: true, group: publicGroup_(findGroup_(letter)) };
 }
@@ -473,8 +475,41 @@ function actionSetGroupRound_(actor, body) {
   if (!group) return { ok: false, error: 'not_found', message: 'الجروب مش موجود في السجل. شغّل setup.' };
   writeRow_('Groups', group._row,
     [letter, group.sheetUrl, group.sheetId, group.status, actor.email,
-     new Date().toISOString(), group.syncUrl || '', round]);
+     new Date().toISOString(), group.syncUrl || '', round, group.onlineTasks || '']);
   audit_(actor.email, 'setGroupRound', 'Group ' + letter, 'EDUR' + round);
+  return { ok: true, group: publicGroup_(findGroup_(letter)) };
+}
+
+function parseOnlineTasks_(value) {
+  try {
+    var arr = JSON.parse(value || '[]');
+    return Array.isArray(arr) ? arr.filter(function (n) { return n >= 1 && n <= 17; }) : [];
+  } catch (e) { return []; }
+}
+
+/* المحاضرات الأونلاين: المالك أو التيم مانجر يحددها، ودرجة حضورها ما بتتحسبش. */
+function actionSetOnlineTasks_(actor, body) {
+  if (!isOwner_(actor) && actor.role !== 'Team Manager') {
+    return deny_('تحديد المحاضرات الأونلاين للمالك والتيم مانجر بس.');
+  }
+  var letter = String(body.letter || '').trim().toUpperCase();
+  if (GROUP_LETTERS.indexOf(letter) === -1) {
+    return { ok: false, error: 'invalid', message: 'جروب غير معروف.' };
+  }
+  var tasks = Array.isArray(body.onlineTasks) ? body.onlineTasks : [];
+  var clean = [];
+  tasks.forEach(function (n) {
+    n = Number(n);
+    if (n >= 1 && n <= 17 && clean.indexOf(n) === -1) clean.push(n);
+  });
+  clean.sort(function (a, b) { return a - b; });
+  var group = findGroup_(letter);
+  if (!group) return { ok: false, error: 'not_found', message: 'الجروب مش موجود في السجل. شغّل setup.' };
+  writeRow_('Groups', group._row,
+    [letter, group.sheetUrl, group.sheetId, group.status, actor.email,
+     new Date().toISOString(), group.syncUrl || '', group.round || DEFAULT_ROUND,
+     JSON.stringify(clean)]);
+  audit_(actor.email, 'setOnlineTasks', 'Group ' + letter, clean.join(','));
   return { ok: true, group: publicGroup_(findGroup_(letter)) };
 }
 
