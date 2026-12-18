@@ -675,3 +675,16 @@ const closeSidebar = () => {
   document.getElementById('sidebarClose').onclick = closeSidebar;
   document.getElementById('sidebarOverlay').onclick = closeSidebar;
 }
+
+/* Bootstrap 5 theme sync */
+(function () {
+  const sync = () => {
+    const dark = document.body.classList.contains('dark') ||
+      document.body.classList.contains('dark-mode') ||
+      document.documentElement.dataset.theme === 'dark';
+    document.documentElement.setAttribute('data-bs-theme', dark ? 'dark' : 'light');
+  };
+  sync();
+  new MutationObserver(sync).observe(document.body, { attributes: true, attributeFilter: ['class'] });
+  new MutationObserver(sync).observe(document.documentElement, { attributes: true, attributeFilter: ['data-theme'] });
+})();
