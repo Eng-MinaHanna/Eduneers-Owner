@@ -4,11 +4,13 @@
  * السكربت ده مربوط بشيت سجل خاص (Registry) في حساب المالك.
  * انشره Web App بالإعدادات: Execute as: Me — Who has access: Anyone.
  *
- * ليه آمن رغم Anyone؟ لأن كل طلب لازم يبعت Google ID token، والسيرفر
+ * ليه آمن رغم Anyone؟ لأن تسجيل الدخول لازم يبعت Google ID token، والسيرفر
  * بيتحقق منه فعلياً عند جوجل (tokeninfo) وبيتأكد إن aud هو الـClient ID
- * بتاعنا وإن الإيميل موثّق والتوكن مش منتهي، وبعدين بيجيب دور المستخدم
- * من شيت السجل وبيطبّق الصلاحيات في السيرفر. الإيميل اللي الواجهة تبعته
- * مش إثبات هوية ومش بنثق فيه أبداً.
+ * بتاعنا وإن الإيميل موثّق والتوكن مش منتهي. بعدها السيرفر بيصدر توكن
+ * جلسة خاص بالمنظومة (بيتخزن الـhash بتاعه بس في تاب Sessions) فالمستخدم
+ * يفضل مسجل لحد ما يعمل تسجيل خروج بنفسه أو حسابه يتوقف. الدور والصلاحيات
+ * بيتجابوا من شيت السجل مع كل طلب، والإيميل اللي الواجهة تبعته مش إثبات
+ * هوية ومش بنثق فيه أبداً.
  */
 
 // نفس OAuth Client ID بتاع Eduneers Tools (معرّف عام، مش سر).
@@ -21,6 +23,7 @@ var GROUP_LETTERS = 'ABCDEFGHIJKLMNOPQRSTUVWXYZ'.split('');
 var USERS_HEADERS = ['email', 'name', 'role', 'group', 'status', 'addedBy', 'createdAt', 'updatedAt'];
 var GROUPS_HEADERS = ['letter', 'sheetUrl', 'sheetId', 'status', 'updatedBy', 'updatedAt'];
 var AUDIT_HEADERS = ['timestamp', 'actorEmail', 'action', 'target', 'details'];
+var SESSIONS_HEADERS = ['tokenHash', 'email', 'createdAt', 'status'];
 
 /* ===================== الإعداد الأول ===================== */
 
@@ -33,6 +36,7 @@ function setup() {
   ensureSheet_(ss, 'Users', USERS_HEADERS);
   ensureSheet_(ss, 'Groups', GROUPS_HEADERS);
   ensureSheet_(ss, 'Audit', AUDIT_HEADERS);
+  ensureSheet_(ss, 'Sessions', SESSIONS_HEADERS);
 
   var groups = readRows_('Groups');
   var existing = {};
@@ -80,7 +84,16 @@ function doPost(e) {
     try { body = JSON.parse((e && e.postData && e.postData.contents) || '{}'); }
     catch (err) { return json_({ ok: false, error: 'bad_request', message: 'طلب غير صالح.' }); }
 
-    var identity = verifyIdToken_(body.idToken);
+    var action = String(body.action || '');
+    // login لازم Google ID token فعلي. باقي الطلبات تقبل توكن الجلسة
+    // (يفضل مسجل لحد تسجيل الخروج) أو ID token كبديل متوافق.
+    var identity = null;
+    if (action !== 'login' && body.sessionToken) {
+      identity = verifySession_(body.sessionToken);
+    }
+    if (!identity && body.idToken) {
+      identity = verifyIdToken_(body.idToken);
+    }
     if (!identity) {
       return json_({ ok: false, error: 'unauthorized', message: 'تسجيل الدخول غير صالح أو انتهى. سجّل دخول من جديد.' });
     }
@@ -93,12 +106,13 @@ function doPost(e) {
       return json_({ ok: false, error: 'disabled', message: 'حسابك موقوف حالياً. كلّم الإدارة.' });
     }
 
-    var action = String(body.action || '');
-    var writeActions = ['addUser', 'updateUser', 'setGroupSheet'];
+    var writeActions = ['login', 'logout', 'addUser', 'updateUser', 'setGroupSheet'];
     if (writeActions.indexOf(action) !== -1) lock.waitLock(20000);
 
     var result;
     switch (action) {
+      case 'login': result = actionLogin_(actor); break;
+      case 'logout': result = actionLogout_(actor, body); break;
       case 'me': result = actionMe_(actor); break;
       case 'myGroup': result = actionMyGroup_(actor); break;
       case 'listUsers': result = actionListUsers_(actor); break;
@@ -140,6 +154,67 @@ function verifyIdToken_(idToken) {
   if (!exp || exp * 1000 <= Date.now()) return null;
 
   return { email: String(info.email).toLowerCase(), name: info.name || '' };
+}
+
+/* ===================== جلسات تسجيل الدخول ===================== */
+// توكن الجلسة عشوائي وبيتخزن الـSHA-256 hash بتاعه بس، فتسريب شيت السجل
+// ما يديش حد توكن صالح. الجلسة ما بتنتهيش بوقت: بتفضل شغالة لحد تسجيل
+// الخروج (revoke) أو إيقاف الحساب (بيترفض مع كل طلب).
+
+function ensureSessionsSheet_() {
+  // إنشاء كسول عشان تحديث الكود يشتغل من غير إعادة تشغيل setup.
+  return ensureSheet_(SpreadsheetApp.getActiveSpreadsheet(), 'Sessions', SESSIONS_HEADERS);
+}
+
+function hashToken_(token) {
+  var bytes = Utilities.computeDigest(
+    Utilities.DigestAlgorithm.SHA_256, String(token), Utilities.Charset.UTF_8);
+  return bytes.map(function (b) {
+    var hex = ((b + 256) % 256).toString(16);
+    return hex.length === 1 ? '0' + hex : hex;
+  }).join('');
+}
+
+function createSession_(email) {
+  ensureSessionsSheet_();
+  var token = (Utilities.getUuid() + Utilities.getUuid()).replace(/-/g, '');
+  appendRow_('Sessions', [hashToken_(token), email, new Date().toISOString(), 'active']);
+  return token;
+}
+
+function findSession_(token) {
+  if (!token || typeof token !== 'string') return null;
+  ensureSessionsSheet_();
+  var hash = hashToken_(token);
+  var sessions = readRows_('Sessions');
+  for (var i = 0; i < sessions.length; i++) {
+    if (sessions[i].tokenHash === hash) return sessions[i];
+  }
+  return null;
+}
+
+function verifySession_(token) {
+  var session = findSession_(token);
+  if (!session || session.status !== 'active') return null;
+  return { email: session.email, name: '' };
+}
+
+function actionLogin_(actor) {
+  var sessionToken = createSession_(actor.email);
+  audit_(actor.email, 'login', actor.email, 'تسجيل دخول وإصدار جلسة');
+  var result = actionMe_(actor);
+  result.sessionToken = sessionToken;
+  return result;
+}
+
+function actionLogout_(actor, body) {
+  var session = findSession_(body.sessionToken);
+  if (session && session.email === actor.email && session.status === 'active') {
+    writeRow_('Sessions', session._row,
+      [session.tokenHash, session.email, session.createdAt, 'revoked']);
+    audit_(actor.email, 'logout', actor.email, 'تسجيل خروج وإلغاء الجلسة');
+  }
+  return { ok: true };
 }
 
 /* ===================== الصلاحيات ===================== */

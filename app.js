@@ -9,9 +9,36 @@ const ADMIN_ROLES = ["Owner", "CO-Founder", "Team Manager", "Cadre Manager"];
 const LETTERS = "ABCDEFGHIJKLMNOPQRSTUVWXYZ".split("");
 const BACKEND_KEY = "eduneers_backend_url";
 const THEME_KEY = "eduneers_owner_theme";
+const SESSION_KEY = "eduneers_session_token";
+const IDTOKEN_KEY = "eduneers_id_token_fallback";
 
 const $ = (id) => document.getElementById(id);
-const state = { idToken: null, me: null, users: [], groups: [] };
+const state = { idToken: null, sessionToken: null, me: null, users: [], groups: [] };
+
+/* الجلسة بتفضل محفوظة في المتصفح لحد تسجيل الخروج اليدوي.
+   الـID token بتاع جوجل بينتهي بعد ساعة، فهو للبداية بس؛ اللي بيكمل
+   بعد كده توكن جلسة من الـBackend. الـfallback بيشتغل بس لو الـBackend
+   لسه نسخة قديمة ما تعرفش الجلسات. */
+function saveSession(token) {
+  state.sessionToken = token || null;
+  if (token) localStorage.setItem(SESSION_KEY, token);
+  else localStorage.removeItem(SESSION_KEY);
+}
+function saveIdTokenFallback(token) {
+  if (token) localStorage.setItem(IDTOKEN_KEY, token);
+  else localStorage.removeItem(IDTOKEN_KEY);
+}
+function clearStoredAuth() {
+  saveSession(null);
+  saveIdTokenFallback(null);
+  state.idToken = null;
+}
+function idTokenAlive(token) {
+  try {
+    const payload = JSON.parse(atob(token.split(".")[1].replace(/-/g, "+").replace(/_/g, "/")));
+    return payload.exp && payload.exp * 1000 > Date.now() + 30000;
+  } catch (e) { return false; }
+}
 
 /* ---------- الثيم ---------- */
 function applyTheme(theme) {
@@ -44,8 +71,8 @@ $("saveBackendBtn").addEventListener("click", () => {
     return;
   }
   localStorage.setItem(BACKEND_KEY, url);
-  if (state.idToken && state.me) { show("appView"); loadAll(); }
-  else showLogin();
+  if ((state.sessionToken || state.idToken) && state.me) { show("appView"); loadAll(); }
+  else restoreOrLogin();
 });
 
 /* ---------- الاتصال بالـBackend ---------- */
@@ -58,7 +85,9 @@ async function api(action, payload = {}) {
       method: "POST",
       // text/plain عشان نتفادى CORS preflight مع Apps Script
       headers: { "Content-Type": "text/plain;charset=utf-8" },
-      body: JSON.stringify({ action, idToken: state.idToken, ...payload }),
+      body: JSON.stringify({
+        action, idToken: state.idToken, sessionToken: state.sessionToken, ...payload,
+      }),
     });
   } catch (e) {
     throw new Error("مش قادر أوصل للـBackend. اتأكد من الرابط ومن النت.");
@@ -102,6 +131,7 @@ function initGoogleButton() {
     google.accounts.id.initialize({
       client_id: CFG.googleClientId,
       callback: onCredential,
+      auto_select: true,
     });
     gisReady = true;
   }
@@ -111,33 +141,94 @@ function initGoogleButton() {
   });
 }
 
+function handleMe(data) {
+  state.me = data.user;
+  $("loginStatus").hidden = true;
+  if (!ADMIN_ROLES.includes(state.me.role)) {
+    $("deniedText").textContent =
+      `حسابك (${state.me.email}) دوره ${state.me.role}` +
+      (state.me.group ? ` في Group ${state.me.group}` : "") +
+      "، والداشبورد دي لأدوار الإدارة بس: Owner وCO-Founder وTeam Manager وCadre Manager.";
+    show("deniedView");
+    return;
+  }
+  enterApp();
+}
+
 async function onCredential(response) {
   state.idToken = response.credential;
   $("loginError").hidden = true;
   $("loginStatus").textContent = "جاري التحقق من حسابك ودورك…";
   $("loginStatus").hidden = false;
   try {
-    const data = await api("me");
-    state.me = data.user;
-    if (!ADMIN_ROLES.includes(state.me.role)) {
-      $("deniedText").textContent =
-        `حسابك (${state.me.email}) دوره ${state.me.role}` +
-        (state.me.group ? ` في Group ${state.me.group}` : "") +
-        "، والداشبورد دي لأدوار الإدارة بس: Owner وCO-Founder وTeam Manager وCadre Manager.";
-      show("deniedView");
+    // بدّل Google token بجلسة دائمة من الـBackend، عشان ما تخرجش مع كل تحديث.
+    try {
+      const data = await api("login");
+      saveSession(data.sessionToken);
+      saveIdTokenFallback(null);
+      state.idToken = null;
+      handleMe(data);
       return;
+    } catch (e) {
+      if (e.code !== "unknown_action") throw e;
+      // Backend قديم لسه ما اتحدّثش: خزّن الـID token لحد ما ينتهي كحل مؤقت.
+      saveIdTokenFallback(state.idToken);
     }
-    enterApp();
+    handleMe(await api("me"));
   } catch (e) {
     $("loginStatus").hidden = true;
     $("loginError").textContent = e.message;
     $("loginError").hidden = false;
-    state.idToken = null;
+    clearStoredAuth();
   }
 }
 
-function logout() {
-  state.idToken = null;
+/* عند فتح الصفحة أو تحديثها: لو فيه جلسة محفوظة ادخل على طول. */
+async function restoreOrLogin() {
+  const session = localStorage.getItem(SESSION_KEY);
+  const fallback = localStorage.getItem(IDTOKEN_KEY);
+  if (!session && !(fallback && idTokenAlive(fallback))) {
+    clearStoredAuth();
+    showLogin();
+    return;
+  }
+  show("loginView");
+  initGoogleButton();
+  $("loginError").hidden = true;
+  $("loginStatus").textContent = "جاري استرجاع جلستك…";
+  $("loginStatus").hidden = false;
+  try {
+    if (session) {
+      saveSession(session);
+      handleMe(await api("me"));
+      return;
+    }
+    // جلسة مؤقتة قديمة: حاول ترقيتها لجلسة دائمة لو الـBackend اتحدّث.
+    state.idToken = fallback;
+    try {
+      const data = await api("login");
+      saveSession(data.sessionToken);
+      saveIdTokenFallback(null);
+      state.idToken = null;
+      handleMe(data);
+    } catch (e) {
+      if (e.code !== "unknown_action") throw e;
+      handleMe(await api("me"));
+    }
+  } catch (e) {
+    $("loginStatus").hidden = true;
+    if (["unauthorized", "not_registered", "disabled"].includes(e.code)) {
+      clearStoredAuth();
+    }
+    $("loginError").textContent = e.message;
+    $("loginError").hidden = false;
+  }
+}
+
+async function logout() {
+  // إلغاء الجلسة في السيرفر الأول، وبعدين مسحها من المتصفح.
+  try { if (state.sessionToken) await api("logout"); } catch (e) { /* امسح محلياً على أي حال */ }
+  clearStoredAuth();
   state.me = null;
   state.users = [];
   state.groups = [];
@@ -392,5 +483,5 @@ async function saveGroup(card) {
 }
 
 /* ---------- البداية ---------- */
-if (backendUrl()) showLogin();
+if (backendUrl()) restoreOrLogin();
 else openSetup();
