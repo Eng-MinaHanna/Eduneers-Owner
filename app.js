@@ -516,9 +516,11 @@ function renderGroups() {
         ? `<a href="${escapeHtml(g.sheetUrl)}" target="_blank" rel="noopener">فتح الشيت الجماعي ↗</a>`
         : `<p class="hint">الكوردينيتور يقدر يضيف رابط شيته بنفسه، أو الصقه إنت هنا.</p>`}
       ${canWrite() ? `<div class="group-edit">
-        <input class="g-url" type="url" dir="ltr" placeholder="https://docs.google.com/spreadsheets/d/…"
+        <input class="g-url" type="url" dir="ltr" placeholder="رابط الشيت الجماعي https://docs.google.com/spreadsheets/d/…"
                value="${escapeHtml(g.sheetUrl)}">
-        <button class="btn primary save-group" type="button">حفظ رابط Group ${escapeHtml(g.letter)}</button>
+        <input class="g-sync" type="url" dir="ltr" placeholder="رابط المزامنة الفورية (اختياري) https://script.google.com/macros/s/…/exec"
+               value="${escapeHtml(g.syncUrl || "")}">
+        <button class="btn primary save-group" type="button">حفظ روابط Group ${escapeHtml(g.letter)}</button>
       </div>` : ""}
       ${g.updatedBy ? `<p class="hint">آخر تحديث: ${escapeHtml(g.updatedBy)}</p>` : ""}
     </article>`).join("");
@@ -531,9 +533,10 @@ function renderGroups() {
 async function saveGroup(card) {
   const letter = card.dataset.letter;
   const sheetUrl = card.querySelector(".g-url").value.trim();
+  const syncUrl = card.querySelector(".g-sync").value.trim();
   setLoading(true);
   try {
-    await api("setGroupSheet", { letter, sheetUrl });
+    await api("setGroupSheet", { letter, sheetUrl, syncUrl });
     showOk(sheetUrl ? `تم ربط شيت Group ${letter} ✅` : `تم مسح رابط شيت Group ${letter}.`);
     await loadAll();
   } catch (e) {

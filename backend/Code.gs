@@ -24,7 +24,7 @@ var WRITE_ROLES = ['Owner', 'CO-Founder', 'Team Manager'];
 var GROUP_LETTERS = 'ABCDEFGHIJKLMNOPQRSTUVWXYZ'.split('');
 
 var USERS_HEADERS = ['email', 'name', 'role', 'group', 'status', 'addedBy', 'createdAt', 'updatedAt'];
-var GROUPS_HEADERS = ['letter', 'sheetUrl', 'sheetId', 'status', 'updatedBy', 'updatedAt'];
+var GROUPS_HEADERS = ['letter', 'sheetUrl', 'sheetId', 'status', 'updatedBy', 'updatedAt', 'syncUrl'];
 var AUDIT_HEADERS = ['timestamp', 'actorEmail', 'action', 'target', 'details'];
 var SESSIONS_HEADERS = ['tokenHash', 'email', 'createdAt', 'status'];
 
@@ -47,7 +47,7 @@ function setup() {
   groups.forEach(function (g) { existing[g.letter] = true; });
   GROUP_LETTERS.forEach(function (letter) {
     if (!existing[letter]) {
-      appendRow_('Groups', [letter, '', '', 'empty', '', '']);
+      appendRow_('Groups', [letter, '', '', 'empty', '', '', '']);
     }
   });
 
@@ -96,6 +96,15 @@ function ensureSheet_(ss, name, headers) {
   var values = sheet.getDataRange().getValues();
   if (!values.length || !values[0].join('')) {
     sheet.getRange(1, 1, 1, headers.length).setValues([headers]);
+  } else {
+    // أعمدة اتضافت في نسخة أحدث (زي syncUrl) تتزود في آخر الهيدر من غير ما نمس البيانات.
+    var existing = values[0].map(function (h) { return String(h); });
+    headers.forEach(function (h) {
+      if (existing.indexOf(h) === -1) {
+        existing.push(h);
+        sheet.getRange(1, existing.length).setValue(h);
+      }
+    });
   }
   return sheet;
 }
@@ -269,6 +278,7 @@ function publicGroup_(g) {
   return {
     letter: g.letter, name: 'Group ' + g.letter,
     sheetUrl: g.sheetUrl, sheetId: g.sheetId, status: g.status,
+    syncUrl: g.syncUrl || '',
     updatedBy: g.updatedBy, updatedAt: g.updatedAt
   };
 }
@@ -425,10 +435,15 @@ function actionSetGroupSheet_(actor, body) {
 
   var group = findGroup_(letter);
   if (!group) return { ok: false, error: 'not_found', message: 'الجروب مش موجود في السجل. شغّل setup.' };
+  // رابط المزامنة الفورية اختياري: لو ما اتبعتش يفضل زي ما هو.
+  var syncUrl = body.syncUrl != null ? String(body.syncUrl).trim() : (group.syncUrl || '');
+  if (syncUrl && !/^https:\/\/script\.google\.com\/macros\/s\/[\w-]+\/exec$/.test(syncUrl)) {
+    return { ok: false, error: 'invalid', message: 'رابط المزامنة مش شكله رابط Web App. لازم ينتهي بـ /exec.' };
+  }
 
   var now = new Date().toISOString();
   var status = sheetUrl ? 'active' : 'empty';
-  writeRow_('Groups', group._row, [letter, sheetUrl, sheetId, status, actor.email, now]);
+  writeRow_('Groups', group._row, [letter, sheetUrl, sheetId, status, actor.email, now, syncUrl]);
   audit_(actor.email, 'setGroupSheet', 'Group ' + letter, sheetUrl || '(تم مسح الرابط)');
   return { ok: true, group: publicGroup_(findGroup_(letter)) };
 }
