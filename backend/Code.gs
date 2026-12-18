@@ -43,6 +43,7 @@ function setup() {
   ensureSheet_(ss, 'Audit', AUDIT_HEADERS);
   ensureSheet_(ss, 'Sessions', SESSIONS_HEADERS);
   ensureSheet_(ss, 'StudentFiles', STUDENT_FILES_HEADERS);
+  ensureSheet_(ss, 'Settings', ['key', 'value', 'updatedBy', 'updatedAt']);
   applyDropdowns_(ss);
 
   var groups = readRows_('Groups');
@@ -308,7 +309,8 @@ function actionMe_(actor) {
     user: publicUser_(actor),
     isAdmin: isAdmin_(actor),
     canWrite: canWrite_(actor),
-    group: group ? publicGroup_(group) : null
+    group: group ? publicGroup_(group) : null,
+    onlineTasks: globalOnlineTasks_()
   };
 }
 
@@ -487,14 +489,21 @@ function parseOnlineTasks_(value) {
   } catch (e) { return []; }
 }
 
-/* المحاضرات الأونلاين: المالك أو التيم مانجر يحددها، ودرجة حضورها ما بتتحسبش. */
+/* المحاضرات الأونلاين: تحديد عام لكل الجروبات، المالك أو التيم مانجر بس،
+   ودرجة حضورها ما بتتحسبش ومحدش يدخل درجات فيها وهي أونلاين. */
+function globalOnlineTasks_() {
+  try {
+    var rows = readRows_('Settings');
+    for (var i = 0; i < rows.length; i++) {
+      if (rows[i].key === 'onlineTasks') return parseOnlineTasks_(rows[i].value);
+    }
+  } catch (e) { /* تاب الإعدادات لسه ما اتعملش، شغّل setup */ }
+  return [];
+}
+
 function actionSetOnlineTasks_(actor, body) {
   if (!isOwner_(actor) && actor.role !== 'Team Manager') {
     return deny_('تحديد المحاضرات الأونلاين للمالك والتيم مانجر بس.');
-  }
-  var letter = String(body.letter || '').trim().toUpperCase();
-  if (GROUP_LETTERS.indexOf(letter) === -1) {
-    return { ok: false, error: 'invalid', message: 'جروب غير معروف.' };
   }
   var tasks = Array.isArray(body.onlineTasks) ? body.onlineTasks : [];
   var clean = [];
@@ -503,14 +512,16 @@ function actionSetOnlineTasks_(actor, body) {
     if (n >= 1 && n <= 17 && clean.indexOf(n) === -1) clean.push(n);
   });
   clean.sort(function (a, b) { return a - b; });
-  var group = findGroup_(letter);
-  if (!group) return { ok: false, error: 'not_found', message: 'الجروب مش موجود في السجل. شغّل setup.' };
-  writeRow_('Groups', group._row,
-    [letter, group.sheetUrl, group.sheetId, group.status, actor.email,
-     new Date().toISOString(), group.syncUrl || '', group.round || DEFAULT_ROUND,
-     JSON.stringify(clean)]);
-  audit_(actor.email, 'setOnlineTasks', 'Group ' + letter, clean.join(','));
-  return { ok: true, group: publicGroup_(findGroup_(letter)) };
+  var sheet = ensureSheet_(SpreadsheetApp.getActiveSpreadsheet(), 'Settings',
+    ['key', 'value', 'updatedBy', 'updatedAt']);
+  var rows = readRows_('Settings');
+  var found = null;
+  rows.forEach(function (r) { if (r.key === 'onlineTasks') found = r; });
+  var values = ['onlineTasks', JSON.stringify(clean), actor.email, new Date().toISOString()];
+  if (found) writeRow_('Settings', found._row, values);
+  else sheet.appendRow(values);
+  audit_(actor.email, 'setOnlineTasks', 'كل الجروبات', clean.join(','));
+  return { ok: true, onlineTasks: clean };
 }
 
 function studentFilesGroup_(actor, body) {
