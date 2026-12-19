@@ -395,6 +395,7 @@ $("refreshBtn").addEventListener("click", loadAll);
 
 /* ---------- تبويبات ---------- */
 function setTab(which) {
+  try { localStorage.setItem('eduneers_owner_tab', which); } catch (e) {}
   $("tabMonitor").classList.toggle("active", which === "monitor");
   $("monitorPane").hidden = which !== "monitor";
   if (which === "monitor") renderMonitor();
@@ -406,6 +407,7 @@ function setTab(which) {
   $("usersPane").hidden = which !== "users";
   $("groupsPane").hidden = which !== "groups";
 }
+setTimeout(() => { const v = localStorage.getItem('eduneers_owner_tab'); if (v && v !== 'monitor') setTab(v); }, 800);
 $("tabMonitor").addEventListener("click", () => setTab("monitor"));
 $("tabUsers").addEventListener("click", () => setTab("users"));
 $("tabGroups").addEventListener("click", () => setTab("groups"));
