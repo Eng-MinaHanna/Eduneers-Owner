@@ -492,3 +492,10 @@ input,select,textarea{background:#0c1118 !important;border:1px solid #263449 !im
 .chip{border:1px solid #263449 !important;color:#e9eff5 !important;background:rgba(38,52,73,.4) !important}
 .chip.active{background:#ffb020 !important;color:#241a02 !important}
 a{color:#4cc3ff}
+/* التابات في النص بالظبط جوه البار */
+@media (min-width: 821px){
+  .topbar{position:relative !important}
+  .topbar .top-tabs,.topbar .tabs-container,.topbar .tabs{
+    position:absolute !important;left:50% !important;top:50% !important;
+    transform:translate(-50%,-50%) !important;margin:0 !important}
+}
