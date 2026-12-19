@@ -70,7 +70,7 @@ const WRITE_ROLES = ["Owner", "CO-Founder", "Team Manager"]; // Cadre Manager م
 const LETTERS = "ABCDEFGHIJKLMNOPQRSTUVWXYZ".split("");
 const BACKEND_KEY = "eduneers_backend_url";
 const THEME_KEY = "eduneers_owner_theme";
-const SESSION_KEY = "eduneers_session_token";
+const SESSION_KEY = "eduneers_shared_session";
 const IDTOKEN_KEY = "eduneers_id_token_fallback";
 const CACHE_KEY = "eduneers_dashboard_cache";
 
@@ -750,3 +750,12 @@ const closeSidebar = () => {
   new MutationObserver(sync).observe(document.body, { attributes: true, attributeFilter: ['class'] });
   new MutationObserver(sync).observe(document.documentElement, { attributes: true, attributeFilter: ['data-theme'] });
 })();
+
+/* تزامن فوري للدخول والخروج بين المواقع التلاتة */
+window.addEventListener('storage', (e) => {
+  if (e.key !== 'eduneers_shared_session') return;
+  const mine = localStorage.getItem('eduneers_shared_session');
+  if ((e.newValue || null) !== (mine || null)) location.reload();
+  else location.reload();
+});
+/* eduneers_shared_session_sync */
