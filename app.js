@@ -1,3 +1,13 @@
+/* ترحيل جلسة قديمة للمفتاح المشترك */
+try {
+  if (!localStorage.getItem('eduneers_shared_session')) {
+    for (const k of ['eduneers_grades_session','eduneers_attendance_session','eduneers_session_token']) {
+      const v = localStorage.getItem(k);
+      if (v) { localStorage.setItem('eduneers_shared_session', v); break; }
+    }
+  }
+} catch (e) {}
+/* eduneers_session_migrate */
 
 /* شريط تحميل حقيقي بالحالة لحد ما يظهر تم */
 let loadTimer = null, loadPct = 0;
