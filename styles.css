@@ -455,3 +455,11 @@ main{max-width:1600px !important;margin-inline:auto !important}
     bottom:calc(10px + env(safe-area-inset-bottom)) !important;top:auto !important;
     width:auto !important;margin:0 !important;flex-wrap:nowrap !important}
 }
+/* الكل زي الدرجات: تابات كبسولة جوه البار العلوي */
+@media (min-width: 821px){
+  .topbar{min-height:76px !important}
+  .top-tabs,.tabs-container{position:absolute !important;top:14px !important;left:50% !important;
+    right:auto !important;transform:translateX(-50%) !important;margin:0 !important;
+    z-index:65 !important}
+  main{padding-top:18px !important}
+}
