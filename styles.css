@@ -503,3 +503,22 @@ a{color:#4cc3ff}
 .topbar .top-tabs,.topbar .tabs-container,.topbar .tabs{flex-wrap:nowrap !important;white-space:nowrap}
 .top-tab,.tab-item,.tab{white-space:nowrap !important;padding:10px 16px !important;font-size:15px !important}
 @media (max-width: 1100px){.top-tab,.tab-item,.tab{padding:9px 11px !important;font-size:14px !important}}
+
+/* قوائم منسدلة هادية بدل صفوف الـchips */
+.calm-select, select.calm-select, #taskSelect, #bulkComponent, #bulkTask, #groupSelect {
+  width:100%; box-sizing:border-box; appearance:none; -webkit-appearance:none;
+  background:#141c27 url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='14' height='9'%3E%3Cpath d='M1 1l6 6 6-6' fill='none' stroke='%23ffb020' stroke-width='2' stroke-linecap='round'/%3E%3C/svg%3E") no-repeat left 16px center;
+  border:1px solid #263449; border-radius:14px; color:#e9eff5;
+  font:inherit; font-weight:700; font-size:16px; padding:14px 16px 14px 44px; cursor:pointer;
+}
+.calm-select:focus, #taskSelect:focus, #bulkComponent:focus, #bulkTask:focus, #groupSelect:focus {
+  outline:none; border-color:#ffb020; box-shadow:0 0 0 3px rgba(255,176,32,.18);
+}
+.calm-select option, #taskSelect option, #bulkComponent option, #bulkTask option, #groupSelect option {
+  background:#141c27; color:#e9eff5; padding:10px;
+}
+.comp-checks{display:grid;grid-template-columns:repeat(auto-fit,minmax(170px,1fr));gap:10px;margin-top:10px}
+.comp-check{display:flex;align-items:center;gap:10px;background:#141c27;border:1px solid #263449;
+  border-radius:14px;padding:13px 15px;cursor:pointer;font-weight:700;color:#e9eff5}
+.comp-check input{width:20px;height:20px;accent-color:#ffb020;flex:none}
+.comp-check.on{border-color:#ffb020;background:rgba(255,176,32,.08)}
