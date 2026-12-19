@@ -415,3 +415,12 @@ body.dark .tab-item.active,body.dark-mode .tab-item.active{
   .top-tab.active,.tab-item.active,.tab.active{
     background:linear-gradient(135deg,#0891b2,#6d28d9) !important;color:#fff !important}
 }
+/* كبسولة تابات مدمجة في النص */
+@media (min-width: 821px){
+  .top-tabs,.tabs-container{display:inline-flex !important;width:auto !important;
+    max-width:none !important;position:relative !important;left:50% !important;
+    transform:translateX(-50%) !important;margin:12px 0 !important}
+  body.dark .top-tab.active,body.dark-mode .top-tab.active,
+  body.dark .tab-item.active,body.dark-mode .tab-item.active{
+    background:linear-gradient(135deg,#0891b2,#6d28d9) !important;color:#fff !important}
+}
