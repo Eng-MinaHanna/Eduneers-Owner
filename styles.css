@@ -468,3 +468,12 @@ main{max-width:1600px !important;margin-inline:auto !important}
   .top-tabs,.tabs-container{position:fixed !important;top:14px !important;left:50% !important;
     transform:translateX(-50%) !important;z-index:80 !important}
 }
+/* التابات جوه فريم البار العلوي نفسه */
+@media (min-width: 821px){
+  .topbar .top-tabs,.topbar .tabs-container,.topbar .tabs{
+    position:static !important;transform:none !important;left:auto !important;top:auto !important;
+    margin:0 auto !important;display:flex !important;gap:4px !important;padding:6px !important;
+    background:rgba(20,28,39,.92) !important;border:1px solid var(--line,#263449) !important;
+    border-radius:999px !important;width:fit-content !important}
+  body:has(#appView[hidden]) .topbar .tabs-container{display:none !important}
+}
