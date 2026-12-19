@@ -463,3 +463,8 @@ main{max-width:1600px !important;margin-inline:auto !important}
     z-index:65 !important}
   main{padding-top:18px !important}
 }
+/* التابات فوق في النص جوه البار */
+@media (min-width: 821px){
+  .top-tabs,.tabs-container{position:fixed !important;top:14px !important;left:50% !important;
+    transform:translateX(-50%) !important;z-index:80 !important}
+}
