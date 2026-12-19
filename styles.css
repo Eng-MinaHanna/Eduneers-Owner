@@ -477,3 +477,18 @@ main{max-width:1600px !important;margin-inline:auto !important}
     border-radius:999px !important;width:fit-content !important}
   body:has(#appView[hidden]) .topbar .tabs-container{display:none !important}
 }
+/* نفس الألوان والثيم في التلاتة */
+body{background:#0c1118 !important;color:#e9eff5 !important}
+.topbar{background:#0f1622 !important;border-bottom:1px solid #263449 !important;color:#e9eff5 !important}
+.brand h1{color:#e9eff5 !important}
+.brand p{color:#a9bccf !important}
+.logo{background:linear-gradient(135deg,#ffb020,#ff8a00) !important;color:#241a02 !important}
+.card{background:#141c27 !important;border:1px solid #263449 !important;color:#e9eff5 !important}
+.btn.primary{background:linear-gradient(135deg,#ffb020,#ff8a00) !important;color:#241a02 !important;border:none !important}
+.btn.ghost{background:rgba(38,52,73,.55) !important;color:#e9eff5 !important;border:1px solid #263449 !important}
+input,select,textarea{background:#0c1118 !important;border:1px solid #263449 !important;color:#e9eff5 !important}
+.top-tab,.tab-item,.tab{color:#e9eff5 !important}
+.top-tab.active,.tab-item.active,.tab.active{background:linear-gradient(135deg,#0891b2,#6d28d9) !important;color:#fff !important}
+.chip{border:1px solid #263449 !important;color:#e9eff5 !important;background:rgba(38,52,73,.4) !important}
+.chip.active{background:#ffb020 !important;color:#241a02 !important}
+a{color:#4cc3ff}
