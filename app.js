@@ -672,7 +672,7 @@ function renderGroups() {
         <span class="chip ${g.status === "active" ? "" : "off"}">${g.status === "active" ? "الشيت مربوط" : "لسه من غير شيت"}</span>
       </div>
       ${g.sheetUrl
-        ? `<a href="${escapeHtml(g.sheetUrl)}" target="_blank" rel="noopener">فتح الشيت الجماعي ↗</a>`
+        ? `<a href="${escapeHtml(g.sheetUrl)}">فتح الشيت الجماعي ↗</a>`
         : `<p class="hint">الكوردينيتور يقدر يضيف رابط شيته بنفسه، أو الصقه إنت هنا.</p>`}
       ${canWrite() ? `<div class="group-edit">
         <input class="g-url" type="url" dir="ltr" placeholder="رابط الشيت الجماعي https://docs.google.com/spreadsheets/d/…"
