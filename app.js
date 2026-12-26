@@ -1,11 +1,14 @@
 /* ترحيل جلسة قديمة للمفتاح المشترك */
 try {
+  const olds = ['eduneers_grades_session','eduneers_attendance_session','eduneers_session_token'];
   if (!localStorage.getItem('eduneers_shared_session')) {
-    for (const k of ['eduneers_grades_session','eduneers_attendance_session','eduneers_session_token']) {
+    for (const k of olds) {
       const v = localStorage.getItem(k);
       if (v) { localStorage.setItem('eduneers_shared_session', v); break; }
     }
   }
+  // مسح المفاتيح القديمة دايماً عشان ما ترجّعش جلسة بعد تسجيل الخروج
+  for (const k of olds) localStorage.removeItem(k);
 } catch (e) {}
 /* eduneers_session_migrate */
 
@@ -93,7 +96,7 @@ const state = { idToken: null, sessionToken: null, me: null, users: [], groups: 
    لسه نسخة قديمة ما تعرفش الجلسات. */
 function saveSession(token) {
   state.sessionToken = token || null;
-  if (token) localStorage.setItem(SESSION_KEY, token);
+  if (token) { if (localStorage.getItem(SESSION_KEY) !== token) localStorage.setItem(SESSION_KEY, token); }
   else localStorage.removeItem(SESSION_KEY);
 }
 function saveIdTokenFallback(token) {
@@ -140,7 +143,11 @@ $("themeBtn").addEventListener("click", () =>
 
 /* ---------- رابط الـBackend ---------- */
 function backendUrl() {
-  return (localStorage.getItem(BACKEND_KEY) || CFG.backendUrl || "").trim();
+  // رابط config.js هو المرجع الموحّد للمواقع التلاتة؛ أي رابط محفوظ مختلف
+  // من نشر قديم بيتمسح عشان الجلسة المشتركة ما تترفضش عند Backend تاني.
+  const saved = (localStorage.getItem(BACKEND_KEY) || "").trim();
+  if (saved && saved !== CFG.backendUrl) localStorage.removeItem(BACKEND_KEY);
+  return (CFG.backendUrl || "").trim();
 }
 function show(view) {
   ["setupView", "loginView", "deniedView", "appView"].forEach((v) => { $(v).hidden = v !== view; });
@@ -161,7 +168,7 @@ $("saveBackendBtn").addEventListener("click", () => {
     $("setupError").hidden = false;
     return;
   }
-  localStorage.setItem(BACKEND_KEY, url);
+  localStorage.removeItem(BACKEND_KEY); // الرابط موحّد من config.js
   if ((state.sessionToken || state.idToken) && state.me) { show("appView"); loadAll(); }
   else restoreOrLogin();
 });
@@ -222,7 +229,7 @@ function initGoogleButton() {
     google.accounts.id.initialize({
       client_id: CFG.googleClientId,
       callback: onCredential,
-      auto_select: true,
+      auto_select: false,
     });
     gisReady = true;
   }
@@ -764,8 +771,12 @@ const closeSidebar = () => {
 /* تزامن فوري للدخول والخروج بين المواقع التلاتة */
 window.addEventListener('storage', (e) => {
   if (e.key !== 'eduneers_shared_session') return;
-  const mine = localStorage.getItem('eduneers_shared_session');
-  if ((e.newValue || null) !== (mine || null)) location.reload();
-  else location.reload();
+  if ((e.oldValue || null) === (e.newValue || null)) return; // مفيش تغيير حقيقي
+  if (!e.newValue) {
+    // خروج من موقع تاني: امسح الكاش المحلي عشان ما يدخلش ببيانات قديمة
+    for (const k of ['eduneers_attendance_cache','eduneers_dashboard_cache','eduneers_grades_cache','eduneers_id_token_fallback'])
+      try { localStorage.removeItem(k); } catch (err) {}
+  }
+  location.reload();
 });
 /* eduneers_shared_session_sync */
