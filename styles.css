@@ -584,3 +584,25 @@ a{color:#4cc3ff}
   .kpi-grid{grid-template-columns:1fr !important}
   .topbar .tabs .tab{font-size:11.5px !important}
 }
+
+/* ===== React pilot motion system (2026-12-26): 150-250ms ease-out, scale(.95) popups ===== */
+:root{--ease:cubic-bezier(.22,1,.36,1);--dur-fast:.15s;--dur:.18s;--dur-pop:.22s;--dur-slow:.25s}
+@keyframes reactPop{from{opacity:0;transform:scale(.95) translateY(6px)}to{opacity:1;transform:scale(1) translateY(0)}}
+@keyframes reactFadeSlide{from{opacity:0;transform:translateY(8px)}to{opacity:1;transform:translateY(0)}}
+body,.topbar,.sidebar,.card,.center-card,.login-card{transition:background-color var(--dur-slow) var(--ease),color var(--dur-slow) var(--ease),border-color var(--dur-slow) var(--ease)}
+.tab,.top-tab,.tab-item,.chip,.filter-chip,.mode,.btn,.big-btn,.icon-btn,.google-btn,.back-btn,.close-btn,button{transition:background var(--dur) var(--ease),color var(--dur) var(--ease),transform var(--dur-fast) var(--ease),opacity var(--dur-fast) var(--ease),border-color var(--dur) var(--ease)}
+.tab:active,.top-tab:active,.tab-item:active,.chip:active,.filter-chip:active,.btn:active,.big-btn:active,.icon-btn:active,.google-btn:active,button:active{transform:scale(.97)}
+.card,.uni-block,.block,.kpi,.group-card,.user-card,.lecture-card,.contact-card,.student,.rank-row{transition:transform var(--dur) var(--ease),border-color var(--dur) var(--ease),box-shadow var(--dur) var(--ease)}
+@media(hover:hover){.uni-block:hover,.block:hover,.group-card:hover,.user-card:hover,.lecture-card:hover{transform:translateY(-2px)}}
+.uni-block:active,.block:active,.group-card:active,.user-card:active,.lecture-card:active{transform:scale(.98)}
+.view-section,.pane-head{animation:reactFadeSlide var(--dur-pop) var(--ease)}
+.center-card,.login-card,.sheet-setup,.sidebar{animation:reactPop var(--dur-pop) var(--ease)}
+.sidebar-overlay{transition:opacity var(--dur) var(--ease)}
+select,.calm-select,input,textarea{transition:border-color var(--dur) var(--ease),box-shadow var(--dur) var(--ease)}
+.load-bar-fill,.bar-fill,.uni-progress{transition:width var(--dur-slow) var(--ease)}
+.blocks-grid>*:nth-child(-n+12),.groups-grid>*:nth-child(-n+12),.users-list>*:nth-child(-n+12),.kpi-grid>*:nth-child(-n+8),.kpi-strip>*:nth-child(-n+8){animation:reactFadeSlide var(--dur-pop) var(--ease) both}
+.blocks-grid>*:nth-child(2),.groups-grid>*:nth-child(2),.users-list>*:nth-child(2){animation-delay:.03s}
+.blocks-grid>*:nth-child(3),.groups-grid>*:nth-child(3),.users-list>*:nth-child(3){animation-delay:.06s}
+.blocks-grid>*:nth-child(4),.groups-grid>*:nth-child(4),.users-list>*:nth-child(4){animation-delay:.09s}
+.blocks-grid>*:nth-child(n+5),.groups-grid>*:nth-child(n+5),.users-list>*:nth-child(n+5){animation-delay:.12s}
+@media(prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
