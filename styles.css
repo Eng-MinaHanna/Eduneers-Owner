@@ -643,3 +643,31 @@ body{background:
 @keyframes logoFloat{0%,100%{transform:translateY(0)}50%{transform:translateY(-2px)}}
 .btn.primary{box-shadow:0 8px 20px rgba(255,138,0,.30)}
 @media(prefers-reduced-motion:reduce){.brand h1,.logo{animation:none !important}}
+
+/* ===== Motion-style button theme (2026-12-27): gradient shine sweep,
+   spring press, hover lift. Original CSS; magnetic hover already in
+   motion.js (desktop fine-pointer only). scale/translate properties
+   compose with GSAP's inline transform instead of overriding it. ===== */
+.btn,.big-btn{position:relative;overflow:hidden;isolation:isolate;
+  transition:scale .22s cubic-bezier(.34,1.56,.64,1),translate .18s cubic-bezier(.22,1,.36,1),
+    box-shadow .18s cubic-bezier(.22,1,.36,1),background .18s cubic-bezier(.22,1,.36,1),
+    border-color .18s cubic-bezier(.22,1,.36,1),color .18s cubic-bezier(.22,1,.36,1)}
+.btn::after,.big-btn::after{content:"";position:absolute;inset:0;z-index:1;pointer-events:none;
+  background:linear-gradient(115deg,transparent 30%,rgba(255,255,255,.45) 50%,transparent 70%);
+  transform:translateX(160%);opacity:0}
+.btn.primary::after,.btn-primary::after{opacity:1}
+.btn:active,.big-btn:active{transform:none;scale:.96;translate:0 0;transition-duration:.08s}
+.btn:focus-visible,.big-btn:focus-visible{outline:3px solid rgba(255,176,32,.85);outline-offset:2px}
+.btn:disabled,.big-btn:disabled{scale:1;translate:none}
+.btn:disabled::after,.big-btn:disabled::after{display:none}
+@media(hover:hover) and (pointer:fine){
+  .btn:hover,.big-btn:hover{transform:none;translate:0 -2px;scale:1.03}
+  .btn.primary:hover,.btn-primary:hover{box-shadow:0 14px 30px rgba(255,138,0,.42)}
+  .btn.ghost:hover{border-color:rgba(255,176,32,.6) !important}
+  .btn:hover::after,.big-btn:hover::after{transform:translateX(-160%);transition:transform .55s cubic-bezier(.22,1,.36,1)}
+}
+@media(prefers-reduced-motion:reduce){
+  .btn,.big-btn{transition:none !important}
+  .btn::after,.big-btn::after{display:none}
+  .btn:hover,.big-btn:hover,.btn:active,.big-btn:active{scale:1;translate:none}
+}
