@@ -9,23 +9,17 @@ ready(function(){
  // display refresh rate. No ticker.fps() cap is set anywhere (that would
  // cap below the panel rate); tweens animate transform/opacity only.
  var EASE="expo.out";
- // Entrance stagger for cards/blocks as they appear (IntersectionObserver, once each)
- var sel=".card,.uni-block,.block,.kpi,.group-card,.user-card,.lecture-card,.contact-card,.student,.rank-row,.audit-row,.log-row";
- var io=new IntersectionObserver(function(es){es.forEach(function(e,i){
-   if(e.isIntersecting){io.unobserve(e.target);
-     G.fromTo(e.target,{opacity:0,y:14,scale:.98},{opacity:1,y:0,scale:1,duration:.45,ease:EASE,delay:Math.min(i,8)*.04,force3D:true,clearProps:"transform,opacity"});}
- });},{threshold:.08});
- function watch(root){(root||document).querySelectorAll(sel).forEach(function(el){if(!el.dataset.motionSeen){el.dataset.motionSeen=1;io.observe(el)}})}
- watch();
- // New content (tab switch / re-render): stagger in + watch new cards, debounced
- var t; new MutationObserver(function(){clearTimeout(t);t=setTimeout(watch,120)}).observe(document.body,{childList:true,subtree:true});
+ // Scroll-jank fix (2026-12-27): NO scroll-triggered entrance animation.
+ // Cards used to start offset/faded and GSAP-tween in as they scrolled
+ // into view, so content lagged behind the finger ("pulled by rope").
+ // Content now scrolls 1:1 with native momentum; nothing animates on scroll.
  // Tab switching: fade/slide the visible pane
  document.addEventListener("click",function(ev){
    var tab=ev.target.closest&&ev.target.closest(".tab,.top-tab,.tab-item,.mode,.chip,.filter-chip");
    if(!tab)return;
    requestAnimationFrame(function(){
      var pane=document.querySelector(".view-section:not([hidden])")||document.querySelector("main");
-     if(pane)G.fromTo(pane,{opacity:.35,y:8},{opacity:1,y:0,duration:.35,ease:EASE,force3D:true,clearProps:"transform,opacity"});
+     if(pane)G.fromTo(pane,{opacity:.4},{opacity:1,duration:.18,ease:EASE,force3D:true,clearProps:"transform,opacity"});
    });
  },true);
  // Popup / modal / drawer spring-like pop when added to DOM
@@ -63,7 +57,7 @@ ready(function(){
        var r=b.getBoundingClientRect(),x=(e.clientX-r.left-r.width/2)/r.width,y=(e.clientY-r.top-r.height/2)/r.height;
        G.to(b,{x:x*4,y:y*3,duration:.3,ease:"power2.out",force3D:true,overwrite:"auto"});
      });
-   });
+   },{passive:true});
    document.addEventListener("pointerout",function(ev){
      var b=ev.target.closest&&ev.target.closest(".btn,.big-btn,.google-btn");
      if(b)G.to(b,{x:0,y:0,duration:.45,ease:"elastic.out(1,.5)",force3D:true,overwrite:"auto"});

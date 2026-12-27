@@ -692,3 +692,48 @@ body{background:
     backdrop-filter:blur(8px) saturate(1.2) !important;-webkit-backdrop-filter:blur(8px) saturate(1.2) !important}
 }
 @media(prefers-reduced-motion:reduce){.load-bar-fill{transition:none !important}}
+
+/* ===== Scroll-jank fix (2026-12-27, Mina: scroll feels pulled by rope) =====
+   Root causes removed, theme/auth/session/backend untouched:
+   1) backdrop blur over scrolling content (sticky topbar + fixed bottom
+      tabs + .card blur) forced a full re-blur every scroll frame.
+   2) background-attachment:fixed gradient mesh repainted on scroll.
+   3) infinite title-shine (background-position paint) + logo float ran
+      forever inside the sticky bar.
+   4) overscroll-behavior:none / overflow-x:hidden killed native
+      momentum + rubber-band and made a nested scroll container.
+   5) scroll-behavior:smooth fought native/programmatic scrolling.
+   Now: native momentum, no scroll hijack, blur only light on desktop
+   and none on phone (bars stay near-opaque so the look is the same),
+   gradient scrolls with the page (compositor), static title gradient. */
+html{scroll-behavior:auto !important;overscroll-behavior-y:auto !important;overflow-x:clip !important}
+body{overscroll-behavior-y:auto !important;overflow-x:clip !important;background-attachment:scroll !important}
+.brand h1,.logo{animation:none !important}
+.card{backdrop-filter:none !important;-webkit-backdrop-filter:none !important}
+.sidebar,.load-bar-fill{will-change:auto !important}
+button,a,input,select,textarea,label{touch-action:manipulation;-webkit-tap-highlight-color:transparent}
+.table-wrap,.details-wrap,.chips.scroll,.sidebar{-webkit-overflow-scrolling:touch;overscroll-behavior:contain}
+/* long uniform rows: skip off-screen rendering, remembered size keeps
+   the scrollbar stable (no height guessing on cards) */
+.audit-row,.log-row,.rank-row{content-visibility:auto;contain-intrinsic-size:auto 72px}
+@media(max-width:820px){
+  .topbar,.topbar .tabs,.topbar .top-tabs,.topbar .tabs-container,.tabs-container,.top-tabs{
+    backdrop-filter:none !important;-webkit-backdrop-filter:none !important}
+  .card,.kpi,.user-card,.group-card,.block,.uni-block{box-shadow:0 2px 8px rgba(0,0,0,.18) !important}
+}
+@media(min-width:821px){
+  .topbar,.topbar .tabs,.topbar .top-tabs,.topbar .tabs-container,.tabs-container,.top-tabs{
+    backdrop-filter:blur(10px) !important;-webkit-backdrop-filter:blur(10px) !important}
+}
+
+/* owner/grades/attendance: solid bar colour replaces the phone blur */
+@media(max-width:820px){
+  .topbar{background:rgba(15,22,34,.97) !important}
+  .topbar .tabs,.topbar .top-tabs,.topbar .tabs-container,.tabs-container,.top-tabs{
+    background:rgba(15,22,34,.97) !important}
+}
+
+/* no staggered fade-in lag on render/tab switch either: content is
+   simply there, at full opacity, the moment it renders */
+.blocks-grid>*,.groups-grid>*,.users-list>*,.kpi-grid>*,.kpi-strip>*,
+.view-section,.pane-head{animation:none !important}
