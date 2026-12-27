@@ -5,12 +5,15 @@ if(window.matchMedia&&matchMedia("(prefers-reduced-motion: reduce)").matches)ret
 function ready(fn){document.readyState!=="loading"?fn():document.addEventListener("DOMContentLoaded",fn)}
 ready(function(){
  var G=window.gsap; if(!G)return; // site works fully without CDN
+ // 120Hz: GSAP's ticker is requestAnimationFrame-driven and follows the
+ // display refresh rate. No ticker.fps() cap is set anywhere (that would
+ // cap below the panel rate); tweens animate transform/opacity only.
  var EASE="expo.out";
  // Entrance stagger for cards/blocks as they appear (IntersectionObserver, once each)
  var sel=".card,.uni-block,.block,.kpi,.group-card,.user-card,.lecture-card,.contact-card,.student,.rank-row,.audit-row,.log-row";
  var io=new IntersectionObserver(function(es){es.forEach(function(e,i){
    if(e.isIntersecting){io.unobserve(e.target);
-     G.fromTo(e.target,{opacity:0,y:14,scale:.98},{opacity:1,y:0,scale:1,duration:.45,ease:EASE,delay:Math.min(i,8)*.04,clearProps:"transform,opacity"});}
+     G.fromTo(e.target,{opacity:0,y:14,scale:.98},{opacity:1,y:0,scale:1,duration:.45,ease:EASE,delay:Math.min(i,8)*.04,force3D:true,clearProps:"transform,opacity"});}
  });},{threshold:.08});
  function watch(root){(root||document).querySelectorAll(sel).forEach(function(el){if(!el.dataset.motionSeen){el.dataset.motionSeen=1;io.observe(el)}})}
  watch();
@@ -20,16 +23,16 @@ ready(function(){
  document.addEventListener("click",function(ev){
    var tab=ev.target.closest&&ev.target.closest(".tab,.top-tab,.tab-item,.mode,.chip,.filter-chip");
    if(!tab)return;
-   setTimeout(function(){
+   requestAnimationFrame(function(){
      var pane=document.querySelector(".view-section:not([hidden])")||document.querySelector("main");
-     if(pane)G.fromTo(pane,{opacity:.35,y:8},{opacity:1,y:0,duration:.35,ease:EASE,clearProps:"transform,opacity"});
-   },30);
+     if(pane)G.fromTo(pane,{opacity:.35,y:8},{opacity:1,y:0,duration:.35,ease:EASE,force3D:true,clearProps:"transform,opacity"});
+   });
  },true);
  // Popup / modal / drawer spring-like pop when added to DOM
  new MutationObserver(function(ms){ms.forEach(function(m){m.addedNodes.forEach(function(n){
    if(n.nodeType!==1)return;
    var pop=n.matches&&n.matches(".center-card,.login-card,.sheet-setup,.sidebar")?n:(n.querySelector&&n.querySelector(".center-card,.login-card,.sheet-setup"));
-   if(pop)G.fromTo(pop,{opacity:0,scale:.95,y:10},{opacity:1,scale:1,y:0,duration:.4,ease:"back.out(1.6)",clearProps:"transform,opacity"});
+   if(pop)G.fromTo(pop,{opacity:0,scale:.95,y:10},{opacity:1,scale:1,y:0,duration:.4,ease:"back.out(1.6)",force3D:true,clearProps:"transform,opacity"});
  })})}).observe(document.body,{childList:true,subtree:true});
  // KPI number counters (Arabic-Indic + western digits), animate on change
  function toNum(s){var d={"٠":0,"١":1,"٢":2,"٣":3,"٤":4,"٥":5,"٦":6,"٧":7,"٨":8,"٩":9};
@@ -50,20 +53,26 @@ ready(function(){
    .observe(document.body,{childList:true,subtree:true,characterData:true});
  // Magnetic micro-interaction, desktop fine-pointer only, subtle
  if(matchMedia("(hover:hover) and (pointer:fine)").matches){
+   var magEv=null,magRaf=0;
    document.addEventListener("pointermove",function(ev){
-     var b=ev.target.closest&&ev.target.closest(".btn,.big-btn,.google-btn"); if(!b)return;
-     var r=b.getBoundingClientRect(),x=(ev.clientX-r.left-r.width/2)/r.width,y=(ev.clientY-r.top-r.height/2)/r.height;
-     G.to(b,{x:x*4,y:y*3,duration:.3,ease:"power2.out"});
+     // Coalesce to one layout read + tween per animation frame (120Hz-safe,
+     // no layout thrash from raw pointermove frequency).
+     magEv=ev; if(magRaf)return;
+     magRaf=requestAnimationFrame(function(){magRaf=0;var e=magEv;if(!e)return;
+       var b=e.target.closest&&e.target.closest(".btn,.big-btn,.google-btn"); if(!b)return;
+       var r=b.getBoundingClientRect(),x=(e.clientX-r.left-r.width/2)/r.width,y=(e.clientY-r.top-r.height/2)/r.height;
+       G.to(b,{x:x*4,y:y*3,duration:.3,ease:"power2.out",force3D:true,overwrite:"auto"});
+     });
    });
    document.addEventListener("pointerout",function(ev){
      var b=ev.target.closest&&ev.target.closest(".btn,.big-btn,.google-btn");
-     if(b)G.to(b,{x:0,y:0,duration:.45,ease:"elastic.out(1,.5)"});
+     if(b)G.to(b,{x:0,y:0,duration:.45,ease:"elastic.out(1,.5)",force3D:true,overwrite:"auto"});
    });
  }
  // Smooth accordion for <details>
  document.querySelectorAll("details").forEach(function(d){
    d.addEventListener("toggle",function(){if(d.open){var c=d.querySelector(":scope>*:not(summary)");
-     if(c)G.fromTo(c,{opacity:0,y:-6},{opacity:1,y:0,duration:.3,ease:EASE,clearProps:"transform,opacity"})}});
+     if(c)G.fromTo(c,{opacity:0,y:-6},{opacity:1,y:0,duration:.3,ease:EASE,force3D:true,clearProps:"transform,opacity"})}});
  });
 });
 })();

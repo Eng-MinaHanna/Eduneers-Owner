@@ -13,7 +13,11 @@ try {
 /* eduneers_session_migrate */
 
 /* شريط تحميل حقيقي بالحالة لحد ما يظهر تم */
-let loadTimer = null, loadPct = 0;
+let loadRaf = null, loadPct = 0, loadLast = 0;
+function loadFill(p) {
+  const f = document.getElementById('loadBarFill');
+  if (f) f.style.transform = 'scaleX(' + (p / 100) + ')';
+}
 function loadStart(text) {
   const bar = document.getElementById('loadBar');
   if (!bar) return;
@@ -21,28 +25,36 @@ function loadStart(text) {
   bar.classList.remove('done', 'fail');
   document.getElementById('loadBarText').textContent = '⏳ ' + text;
   loadPct = 8;
-  document.getElementById('loadBarFill').style.width = loadPct + '%';
-  clearInterval(loadTimer);
-  loadTimer = setInterval(() => {
-    loadPct = Math.min(90, loadPct + Math.max(1, (92 - loadPct) * 0.08));
-    document.getElementById('loadBarFill').style.width = loadPct + '%';
-  }, 220);
+  loadFill(loadPct);
+  cancelAnimationFrame(loadRaf);
+  loadLast = performance.now();
+  // requestAnimationFrame-synced (runs at the display refresh rate, e.g.
+  // 120Hz where available; no interval, no fps cap). Time-based easing so
+  // the speed is identical at 60Hz and 120Hz. Transform only, no layout.
+  const step = (now) => {
+    const dt = Math.min(100, now - loadLast);
+    loadLast = now;
+    loadPct = Math.min(90, loadPct + (92 - loadPct) * (1 - Math.pow(0.92, dt / 220)));
+    loadFill(loadPct);
+    if (loadPct < 90) loadRaf = requestAnimationFrame(step);
+  };
+  loadRaf = requestAnimationFrame(step);
 }
 function loadDone(text) {
   const bar = document.getElementById('loadBar');
   if (!bar) return;
-  clearInterval(loadTimer);
+  cancelAnimationFrame(loadRaf);
   bar.classList.add('done');
-  document.getElementById('loadBarFill').style.width = '100%';
+  loadFill(100);
   document.getElementById('loadBarText').textContent = '✅ تم — ' + text;
   setTimeout(() => { bar.hidden = true; }, 1800);
 }
 function loadFail(text) {
   const bar = document.getElementById('loadBar');
   if (!bar) return;
-  clearInterval(loadTimer);
+  cancelAnimationFrame(loadRaf);
   bar.classList.add('fail');
-  document.getElementById('loadBarFill').style.width = '100%';
+  loadFill(100);
   document.getElementById('loadBarText').textContent = '❗ ' + text;
   setTimeout(() => { bar.hidden = true; }, 3500);
 }
@@ -152,14 +164,19 @@ function backendUrl() {
 function show(view) {
   ["setupView", "loginView", "deniedView", "appView"].forEach((v) => { $(v).hidden = v !== view; });
 }
-function openSetup() {
+function openSetup(userTap) {
   $("backendUrlInput").value = backendUrl();
   $("setupError").hidden = true;
   show("setupView");
+  // Back closes setup first; on first load (no backend) it is the initial
+  // state, so replace instead of push and back still exits normally.
+  if (userTap) __backPush(__backTab, 'setup'); else __backReplace(__backTab, 'setup');
 }
-$("settingsBtn").addEventListener("click", openSetup);
+$("settingsBtn").addEventListener("click", () => openSetup(true));
 $("setupBackBtn").addEventListener("click", () => {
-  show(state.me ? "appView" : "loginView");
+  const cur = history.state;
+  if (cur && cur.eduneersBack && cur.overlay === 'setup') history.back();
+  else show(state.me ? "appView" : "loginView");
 });
 $("saveBackendBtn").addEventListener("click", () => {
   const url = $("backendUrlInput").value.trim();
@@ -169,6 +186,7 @@ $("saveBackendBtn").addEventListener("click", () => {
     return;
   }
   localStorage.removeItem(BACKEND_KEY); // الرابط موحّد من config.js
+  __backReplace(__backTab, null); // leaving setup consumes its history entry
   if ((state.sessionToken || state.idToken) && state.me) { show("appView"); loadAll(); }
   else restoreOrLogin();
 });
@@ -411,7 +429,71 @@ async function loadAll() {
 $("refreshBtn").addEventListener("click", loadAll);
 
 /* ---------- تبويبات ---------- */
-function setTab(which) {
+/* Android/browser back button: undo the last in-site tap instead of
+   leaving the site. Tab changes and the sidebar/setup push a history
+   entry; back closes the overlay first, then returns to the previous tab.
+   The first entry is seeded with replaceState (and the restored tab
+   replaces it), so back at the initial state exits normally — no trap.
+   Auth/session/backend are untouched. */
+let __backTab = 'monitor';
+let __backApplying = false;
+function __backState(tab, overlay) { return { eduneersBack: 1, tab: tab, overlay: overlay || null }; }
+function __backPush(tab, overlay) {
+  try {
+    const cur = history.state;
+    if (cur && cur.eduneersBack && cur.tab === tab && (cur.overlay || null) === (overlay || null)) return;
+    history.pushState(__backState(tab, overlay), '', location.href);
+  } catch (e) {}
+}
+function __backReplace(tab, overlay) {
+  try { history.replaceState(__backState(tab, overlay), '', location.href); } catch (e) {}
+}
+function __backTabChange(which, opts) {
+  const prev = __backTab;
+  __backTab = which;
+  if (__backApplying || (opts && opts.fromHistory)) return;
+  if (opts && opts.restore) { __backReplace(which, null); return; }
+  const cur = history.state;
+  const overlayOpen = !!(cur && cur.eduneersBack && cur.overlay);
+  if (which !== prev && !overlayOpen) __backPush(which, null);
+  else if (overlayOpen) __backReplace(which, null); // choosing from an overlay consumes its entry
+}
+function __backShowSidebar(open) {
+  const sb = document.getElementById('sidebar');
+  const ov = document.getElementById('sidebarOverlay');
+  if (sb) sb.hidden = !open;
+  if (ov) ov.hidden = !open;
+}
+function __backOpenSidebar() {
+  const sb = document.getElementById('sidebar');
+  if (!sb || !sb.hidden) return;
+  __backShowSidebar(true);
+  __backPush(__backTab, 'sidebar');
+}
+function __backCloseSidebar() {
+  const cur = history.state;
+  if (cur && cur.eduneersBack && cur.overlay === 'sidebar') history.back();
+  else __backShowSidebar(false);
+}
+window.addEventListener('popstate', (e) => {
+  const s = e.state;
+  __backApplying = true;
+  try {
+    if (s && s.eduneersBack) {
+      if (s.tab && s.tab !== __backTab) setTab(s.tab, { fromHistory: true });
+      __backShowSidebar(s.overlay === 'sidebar');
+      if (s.overlay === 'setup') { show('setupView'); }
+      else if (!$('setupView').hidden) { show(state.me ? 'appView' : 'loginView'); }
+    } else {
+      __backShowSidebar(false);
+      if (!$('setupView').hidden && state.me) show('appView');
+    }
+  } finally { __backApplying = false; }
+});
+__backReplace(__backTab, null); // seed initial entry; back here exits the site
+function setTab(which, opts) {
+  if (['monitor', 'users', 'groups', 'audit'].indexOf(which) < 0) which = 'monitor';
+  __backTabChange(which, opts);
   try { localStorage.setItem('eduneers_owner_tab', which); } catch (e) {}
   $("tabMonitor").classList.toggle("active", which === "monitor");
   $("monitorPane").hidden = which !== "monitor";
@@ -424,7 +506,7 @@ function setTab(which) {
   $("usersPane").hidden = which !== "users";
   $("groupsPane").hidden = which !== "groups";
 }
-setTimeout(() => { const v = localStorage.getItem('eduneers_owner_tab'); if (v && v !== 'monitor') setTab(v); }, 800);
+setTimeout(() => { const v = localStorage.getItem('eduneers_owner_tab'); if (v && v !== 'monitor') setTab(v, { restore: true }); }, 800);
 $("tabMonitor").addEventListener("click", () => setTab("monitor"));
 $("tabUsers").addEventListener("click", () => setTab("users"));
 $("tabGroups").addEventListener("click", () => setTab("groups"));
@@ -743,14 +825,8 @@ else openSetup();
 /* قائمة المنصة الجانبية */
 const menuBtn = document.getElementById('menuBtn');
 if (menuBtn) {
-  menuBtn.onclick = () => {
-    document.getElementById('sidebar').hidden = false;
-    document.getElementById('sidebarOverlay').hidden = false;
-  };
-const closeSidebar = () => {
-    document.getElementById('sidebar').hidden = true;
-    document.getElementById('sidebarOverlay').hidden = true;
-  };
+  menuBtn.onclick = __backOpenSidebar;
+const closeSidebar = __backCloseSidebar;
   document.getElementById('sidebarClose').onclick = closeSidebar;
   document.getElementById('sidebarOverlay').onclick = closeSidebar;
 }
