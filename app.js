@@ -64,7 +64,7 @@ function toggleSharedTheme() {
 function applySidebarRole(role) {
   var admin = ['Owner', 'CO-Founder', 'Team Manager', 'Cadre Manager'].indexOf(role) !== -1;
   var allowed = admin
-    ? ['platform', 'dashboard', 'grades', 'attendance', 'owner', 'tools']
+    ? ['platform', 'dashboard', 'dashboard-react', 'grades', 'attendance', 'owner', 'tools', 'team-manager']
     : role === 'Coordinator' ? ['grades', 'attendance']
     : role === 'Cadre' ? ['attendance'] : [];
   var section = document.getElementById('sideVercelSection');
@@ -84,6 +84,60 @@ function applySidebarRole(role) {
     if (sideAttendance) sideAttendance.hidden = !(admin || role === 'Coordinator' || role === 'Cadre');
   }
 }
+
+/* eduneers_sso_click_handoff + central logout/redirect helpers (2026-12-28).
+   Cross-site Vercel links get #sso=<session> appended at click time only —
+   the token is never written into the DOM href. Same tab always. */
+(function () {
+  var SIBLINGS = {
+    'eduneers-grades.vercel.app': 1, 'eduneers-attendance.vercel.app': 1,
+    'eduneers-owner.vercel.app': 1, 'eduneers-dashboard.vercel.app': 1,
+    'eduneers-dashboard-react.vercel.app': 1, 'eduneers-tools.vercel.app': 1,
+    'team-manager-responsibilities.vercel.app': 1,
+    'eduneers-platform-mina-hannas-projects.vercel.app': 1
+  };
+  function centralBase() {
+    return (location.hostname === 'eduneers-grades.vercel.app'
+      ? location.origin : 'https://eduneers-grades.vercel.app') + '/sso.html';
+  }
+  document.addEventListener('click', function (e) {
+    if (e.defaultPrevented || e.button !== 0 || e.metaKey || e.ctrlKey || e.shiftKey || e.altKey) return;
+    var a = e.target && e.target.closest ? e.target.closest('a[href]') : null;
+    if (!a) return;
+    var url;
+    try { url = new URL(a.href); } catch (err) { return; }
+    if (!SIBLINGS[url.hostname] || url.hostname === location.hostname) return;
+    var tok = null;
+    try { tok = localStorage.getItem('eduneers_shared_session'); } catch (err) {}
+    if (!tok) return;
+    e.preventDefault();
+    var h = url.hash ? url.hash.slice(1) : '';
+    h = h.split('&').filter(function (p) { return p && p.indexOf('sso=') !== 0; }).join('&');
+    url.hash = (h ? h + '&' : '') + 'sso=' + encodeURIComponent(tok);
+    location.href = url.href;
+  }, true);
+  window.__eduneersSsoRedirectOnce = function () {
+    if (window.__eduneersLoggingOut) return false;
+    if (!/\.vercel\.app$/.test(location.hostname)) return false;
+    if (/[?&]sso_tried=1(&|$)/.test(location.search)) return false;
+    try {
+      if (sessionStorage.getItem('eduneers_sso_tried')) return false;
+      sessionStorage.setItem('eduneers_sso_tried', '1');
+    } catch (e) {}
+    var ret = new URL(location.href);
+    ret.hash = '';
+    ret.searchParams.set('sso_tried', '1');
+    location.replace(centralBase() + '?return=' + encodeURIComponent(ret.href));
+    return true;
+  };
+  window.__eduneersCentralLogout = function () {
+    if (!/\.vercel\.app$/.test(location.hostname)) return false;
+    var ret = location.origin + location.pathname + '?sso_tried=1';
+    location.href = centralBase() + '?logout=1&return=' + encodeURIComponent(ret);
+    return true;
+  };
+})();
+/* /eduneers_sso_click_handoff */
 
 
 /* شريط تحميل حقيقي بالحالة لحد ما يظهر تم */
@@ -367,6 +421,7 @@ async function onCredential(response) {
     try {
       const data = await api("login");
       saveSession(data.sessionToken);
+      try { sessionStorage.removeItem("eduneers_sso_tried"); } catch (e) {}
       saveIdTokenFallback(null);
       state.idToken = null;
       handleMe(data);
@@ -403,6 +458,7 @@ function forceOut(message) {
   $("loginStatus").hidden = true;
   $("loginError").textContent = message || ACCOUNT_PROBLEM;
   $("loginError").hidden = false;
+  if (window.__eduneersSsoRedirectOnce) window.__eduneersSsoRedirectOnce();
 }
 const isAccountGone = (e) =>
   ["unauthorized", "not_registered", "disabled"].includes(e.code);
@@ -465,6 +521,7 @@ async function restoreOrLogin() {
 }
 
 async function logout() {
+  window.__eduneersLoggingOut = true;
   // إلغاء الجلسة في السيرفر الأول، وبعدين مسحها من المتصفح.
   try { if (state.sessionToken) await api("logout"); } catch (e) { /* امسح محلياً على أي حال */ }
   clearStoredAuth();
@@ -478,6 +535,7 @@ async function logout() {
   $("userBadge").hidden = true;
   if (window.google && google.accounts && google.accounts.id) google.accounts.id.disableAutoSelect();
   showLogin();
+  if (window.__eduneersCentralLogout) window.__eduneersCentralLogout();
 }
 $("logoutBtn").addEventListener("click", logout);
 $("deniedLogoutBtn").addEventListener("click", logout);
