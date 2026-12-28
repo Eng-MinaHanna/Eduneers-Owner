@@ -155,6 +155,8 @@ function doPost(e) {
     }
 
     var writeActions = ['login', 'logout', 'addUser', 'updateUser', 'setGroupSheet', 'setGroupRound', 'setStudentFile', 'deleteStudentFile',
+      'setOnlineTasks', 'setCancelledTasks', 'markAttendance', 'bulkSet', 'bulkSetValues',
+      'postAnnouncement', 'markNotificationsRead',
       'dashRepSave', 'dashRepDelete', 'dashAddUniversity', 'dashUniversitySave', 'dashSetLink',
       'dashTeamSave', 'dashTeamDelete'];
     if (writeActions.indexOf(action) !== -1) lock.waitLock(20000);
@@ -819,15 +821,15 @@ function actionBulkSetValues_(actor, body) {
   if (!sh) return { ok: false, error: 'no_sheet', message: 'تاب grade sheet مش موجود في شيت الجروب.' };
   var codes = sh.getRange('B3:B1000').getValues();
   var col = ATTENDANCE_TASK_COLS[task];
-  var count = 0;
+  // تحقق من كل القيم الأول قبل أي كتابة، عشان قيمة غلط في النص
+  // ما تسيبش نص الطلاب مكتوبين ونص لأ من غير ما حد يعرف.
+  var writes = [];
   for (var i = 0; i < codes.length; i += 7) {
     var code = String(codes[i][0] || '').trim().toUpperCase();
     if (!/^[A-Z]\d+EDUR\d+$/.test(code)) continue;
     if (!(code in values)) continue;
     var raw = values[code];
-    var cell = isPre ? sh.getRange(i + 3, PRE_COMPONENTS[component] + 1)
-      : sh.getRange(col + (i + 3 + BULK_COMPONENTS[component]));
-    if (raw === '' || raw === null) { cell.clearContent(); count++; continue; }
+    if (raw === '' || raw === null) { writes.push({ row: i, value: null }); continue; }
     var value = Number(raw);
     if (isNaN(value) || value < 0) return { ok: false, error: 'invalid', message: 'قيمة غلط عند ' + code };
     if ((component === 'main' || isPre) && value > 70) return { ok: false, error: 'invalid', message: 'الدرجة من 70 عند ' + code };
@@ -835,9 +837,16 @@ function actionBulkSetValues_(actor, body) {
     if ((component === 'feedback' || component === 'attitude') && value > 5) {
       return { ok: false, error: 'invalid', message: 'الدرجة دي من 5 عند ' + code };
     }
-    cell.setValue(value);
-    count++;
+    writes.push({ row: i, value: value });
   }
+  var count = 0;
+  writes.forEach(function (w) {
+    var cell = isPre ? sh.getRange(w.row + 3, PRE_COMPONENTS[component] + 1)
+      : sh.getRange(col + (w.row + 3 + BULK_COMPONENTS[component]));
+    if (w.value === null) cell.clearContent();
+    else cell.setValue(w.value);
+    count++;
+  });
   audit_(actor.email, 'bulkSet', 'Group ' + letter,
     component + ' Task ' + task + ' درجات فردية (' + count + ' طالب)');
   return { ok: true, group: letter, task: task, component: component, count: count };
@@ -891,6 +900,10 @@ function actionAttendanceStats_(actor, body) {
     students: students };
 }
 function actionMarkAttendance_(actor, body) {
+  // الـCadre Manager متابعة بس: ما يسجلش حضور لأي جروب.
+  if (actor.role === 'Cadre Manager') {
+    return deny_('الـCadre Manager متابعة بس، تسجيل الحضور للكادر والكوردينيتور والإدارة.');
+  }
   var letter = isAdmin_(actor)
     ? String(body.letter || actor.group || '').trim().toUpperCase()
     : String(actor.group || '').trim().toUpperCase();
@@ -919,7 +932,10 @@ function actionMarkAttendance_(actor, body) {
   if (!/^[A-Z]\d+EDUR\d+$/.test(code)) {
     return { ok: false, error: 'invalid', message: 'اكتب رقم الطالب بس، مثال 1 أو 20.' };
   }
-  var present = body.present !== false;
+  if (typeof body.present !== 'boolean') {
+    return { ok: false, error: 'invalid', message: 'حدد حاضر ولا غائب.' };
+  }
+  var present = body.present;
   var ss = SpreadsheetApp.openById(group.sheetId);
   var sh = ss.getSheetByName('grade sheet');
   if (!sh) return { ok: false, error: 'no_sheet', message: 'تاب grade sheet مش موجود في شيت الجروب.' };
@@ -943,6 +959,10 @@ function actionMarkAttendance_(actor, body) {
 var TASK_COL_INDEX = {1:6,2:7,3:9,4:10,5:12,6:13,7:15,8:16,9:17,10:18,11:21,12:22,13:24,14:25,15:28,16:29,17:30};
 var PRE_COMPONENTS = { preAutocad: 2, preDialux: 3, preExcel: 4 };
 function actionGroupGrades_(actor, body) {
+  // الدرجات للكوردينيتور (جروبه) والإدارة؛ الكادر حضور بس.
+  if (actor.role === 'Cadre') {
+    return deny_('درجات الجروب للكوردينيتور والإدارة بس. مكانك موقع الحضور.');
+  }
   var letter = isAdmin_(actor)
     ? String(body.letter || body.group || actor.group || '').trim().toUpperCase()
     : String(actor.group || '').trim().toUpperCase();

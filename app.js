@@ -589,13 +589,13 @@ async function loadAudit() {
   try {
     const out = await api("listAudit");
     box.innerHTML = (out.audit || []).map((r) =>
-      '<div class="audit-row"><b>' + (ACTION_AR[r.action] || r.action) + '</b>' +
-      (describeAudit(r) ? ' — ' + describeAudit(r) : '') +
-      '<div class="hint">بواسطة ' + r.actorEmail + ' · ' +
+      '<div class="audit-row"><b>' + escapeHtml(ACTION_AR[r.action] || r.action) + '</b>' +
+      (describeAudit(r) ? ' — ' + escapeHtml(describeAudit(r)) : '') +
+      '<div class="hint">بواسطة ' + escapeHtml(r.actorEmail) + ' · ' +
       new Date(r.timestamp).toLocaleString("ar-EG", { dateStyle: "medium", timeStyle: "short" }) +
       '</div></div>').join('')
       || '<p class="hint">السجل فاضي.</p>';
-  } catch (e) { box.innerHTML = '<p class="error">' + e.message + '</p>'; }
+  } catch (e) { box.innerHTML = '<p class="error">' + escapeHtml(e.message) + '</p>'; }
 }
 
 /* ---------- قواعد واجهة متوافقة مع السيرفر ---------- */
@@ -721,9 +721,9 @@ function renderMonitor() {
   if (state.me && state.me.role === "Owner") {
     api("listAudit", {}, { silent: true }).then((out) => {
       $("recentAudit").innerHTML = (out.audit || []).slice(0, 8).map((r) =>
-        '<div class="audit-row"><b>' + (ACTION_AR[r.action] || r.action) + "</b>" +
-        (describeAudit(r) ? " — " + describeAudit(r) : "") +
-        '<div class="hint">' + r.actorEmail + "</div></div>").join("")
+        '<div class="audit-row"><b>' + escapeHtml(ACTION_AR[r.action] || r.action) + "</b>" +
+        (describeAudit(r) ? " — " + escapeHtml(describeAudit(r)) : "") +
+        '<div class="hint">' + escapeHtml(r.actorEmail) + "</div></div>").join("")
         || '<p class="hint">السجل فاضي.</p>';
     }).catch(() => { $("recentAudit").innerHTML = '<p class="hint">مش قادر أجيب السجل دلوقتي.</p>'; });
   }
