@@ -59,7 +59,7 @@ function toggleSharedTheme() {
 
 
 /* شريط تحميل حقيقي بالحالة لحد ما يظهر تم */
-let loadRaf = null, loadPct = 0, loadLast = 0, loadActive = 0;
+let loadRaf = null, loadPct = 0, loadLast = 0, loadActive = 0, loadGen = 0, loadFailText = null;
 function loadFill(p) {
   const f = document.getElementById('loadBarFill');
   if (f) f.style.transform = 'scaleX(' + (p / 100) + ')';
@@ -67,7 +67,7 @@ function loadFill(p) {
 function loadStart(text) {
   const bar = document.getElementById('loadBar');
   if (!bar) return;
-  loadActive++;
+  loadActive++; loadGen++;
   bar.hidden = false;
   bar.classList.remove('done', 'fail');
   document.getElementById('loadBarText').textContent = '⏳ ' + text;
@@ -92,21 +92,25 @@ function loadDone(text) {
   if (!bar) return;
   loadActive = Math.max(0, loadActive - 1);
   if (loadActive > 0) return; // لسه في طلبات شغالة، ما نظهرش تم بدري
+  if (loadFailText) { const f = loadFailText; loadFailText = null; loadActive = 1; loadFail(f); return; }
   cancelAnimationFrame(loadRaf);
   bar.classList.add('done');
   loadFill(100);
   document.getElementById('loadBarText').textContent = '✅ تم — ' + text;
-  setTimeout(() => { bar.hidden = true; }, 1800);
+  const gen = loadGen;
+  setTimeout(() => { if (gen === loadGen && loadActive === 0) bar.hidden = true; }, 1800);
 }
 function loadFail(text) {
   const bar = document.getElementById('loadBar');
   if (!bar) return;
-  loadActive = 0;
+  loadActive = Math.max(0, loadActive - 1);
+  if (loadActive > 0) { loadFailText = text; return; }
   cancelAnimationFrame(loadRaf);
   bar.classList.add('fail');
   loadFill(100);
   document.getElementById('loadBarText').textContent = '❗ ' + text;
-  setTimeout(() => { bar.hidden = true; }, 3500);
+  const gen = loadGen;
+  setTimeout(() => { if (gen === loadGen && loadActive === 0) bar.hidden = true; }, 3500);
 }
 const LOAD_LABELS = {
   login: 'تسجيل الدخول', me: 'التأكد من حسابك', listUsers: 'تحميل المستخدمين',
@@ -194,7 +198,7 @@ function clearCache() { localStorage.removeItem(CACHE_KEY); }
 const canWrite = () => state.me && WRITE_ROLES.includes(state.me.role);
 
 /* ---------- الثيم ---------- */
-applySharedTheme(eduneersTheme() || "light", false);
+applySharedTheme(eduneersTheme() || "dark", false);
 $("themeBtn").addEventListener("click", toggleSharedTheme);
 
 /* ---------- رابط الـBackend ---------- */
@@ -464,7 +468,7 @@ function enterApp(opts = {}) {
 /* ---------- تحميل البيانات ---------- */
 async function loadAll(userTap) {
   if (userTap === true) loadStart("تحديث البيانات…");
-  setLoading(true);
+  if (userTap === true) setLoading(true);
   showError("");
   try {
     const [usersData, groupsData] = await Promise.all([api("listUsers", {}, { silent: true }), api("listGroups", {}, { silent: true })]);
@@ -479,7 +483,7 @@ async function loadAll(userTap) {
     if (isAccountGone(e)) { forceOut(ACCOUNT_PROBLEM); return; }
     showError(e.message);
   } finally {
-    setLoading(false);
+    if (userTap === true) setLoading(false);
   }
 }
 $("refreshBtn").addEventListener("click", () => loadAll(true));
@@ -540,6 +544,9 @@ window.addEventListener('popstate', (e) => {
       __backShowSidebar(s.overlay === 'sidebar');
       if (s.overlay === 'setup') { show('setupView'); }
       else if (!$('setupView').hidden) { show(state.me ? 'appView' : 'loginView'); }
+      const addForm = $('addUserForm');
+      if (addForm) { addForm.hidden = s.overlay !== 'addUser';
+        $('toggleAddUser').textContent = addForm.hidden ? 'إظهار إضافة مستخدم' : 'إخفاء إضافة مستخدم'; }
     } else {
       __backShowSidebar(false);
       if (!$('setupView').hidden && state.me) show('appView');
@@ -625,7 +632,10 @@ function buildAddFormOptions() {
 }
 $("toggleAddUser").addEventListener("click", () => {
   const form = $("addUserForm");
-  form.hidden = !form.hidden;
+  if (form.hidden) { form.hidden = false; __backPush(__backTab, 'addUser'); }
+  else { const cur = history.state;
+    if (cur && cur.eduneersBack && cur.overlay === 'addUser') { history.back(); return; }
+    form.hidden = true; }
   $("toggleAddUser").textContent = form.hidden ? "إظهار إضافة مستخدم" : "إخفاء إضافة مستخدم";
 });
 $("addUserForm").addEventListener("submit", async (ev) => {

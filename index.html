@@ -10,11 +10,19 @@
 <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/css/bootstrap.rtl.min.css" rel="stylesheet">
 <link rel="manifest" href="manifest.json">
 <meta name="theme-color" content="#6d28d9">
-<link rel="stylesheet" href="styles.css?v=39">
+<link rel="stylesheet" href="styles.css?v=40">
+<script>/* pre-paint theme (audit C): no light flash, one default (dark) everywhere */
+(function(){var t=null;try{t=localStorage.getItem('eduneers_theme')||localStorage.getItem('eduneers_owner_theme')||localStorage.getItem('gk-theme')}catch(e){}
+if(t!=='light'&&t!=='dark')t='dark';document.documentElement.dataset.theme=t;
+document.documentElement.setAttribute('data-bs-theme',t);
+document.documentElement.style.background=t==='light'?'#f4f6fb':'#0c1118'})()</script>
+
 <script src="https://accounts.google.com/gsi/client" async defer></script>
-<script src="config.js?v=39"></script>
+<script src="config.js?v=40"></script>
 </head>
 <body>
+<script>(function(){var d=document.documentElement.dataset.theme==='dark';
+document.body.classList.toggle('dark',d);document.body.classList.toggle('dark-mode',d)})()</script>
 <header class="topbar">
   <div class="brand">
     <div class="logo" aria-hidden="true">👑</div>
@@ -31,16 +39,16 @@
       </div>
   <div class="top-actions">
     <span id="userBadge" class="user-badge" hidden></span>
-    <button id="menuBtn" class="btn ghost" type="button">☰</button>
+    <button id="menuBtn" class="btn ghost" type="button" aria-label="فتح القائمة">☰</button>
     <button id="settingsBtn" class="btn ghost" type="button" title="إعدادات الـBackend">⚙️</button>
-    <button id="themeBtn" class="btn ghost" type="button" title="الوضع الليلي">🌙</button>
-    <button id="logoutBtn" class="btn ghost" type="button" hidden>خروج</button>
+    <button id="themeBtn" class="btn ghost" type="button" title="تبديل المظهر" aria-label="تبديل المظهر">🌙</button>
+    <button id="logoutBtn" class="btn ghost" type="button" hidden aria-label="تسجيل الخروج" title="تسجيل الخروج">خروج</button>
   </div>
 </header>
 
 <div id="sidebarOverlay" class="sidebar-overlay" hidden></div>
 <aside id="sidebar" class="sidebar" hidden>
-  <button id="sidebarClose" class="close-btn" type="button">×</button>
+  <button id="sidebarClose" class="close-btn" type="button" aria-label="إغلاق القائمة">×</button>
   <div class="side-head"><div class="side-title">Eduneers System</div></div>
   <div class="side-section" style="--sec:#00d2ff">
     <div class="side-section-title">📷 قسم الحضور</div>
@@ -194,9 +202,9 @@
   <p id="loading" class="loading" hidden>جاري التحميل…</p>
 </main>
 
-<script src="app.js?v=39"></script>
+<script src="app.js?v=40"></script>
 <script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/js/bootstrap.bundle.min.js"></script>
 <script defer src="https://cdnjs.cloudflare.com/ajax/libs/gsap/3.12.5/gsap.min.js"></script>
-<script defer src="motion.js?v=39"></script>
+<script defer src="motion.js?v=40"></script>
 </body>
 </html>

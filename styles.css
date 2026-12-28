@@ -784,3 +784,27 @@ body:not(.dark):not(.dark-mode) .sidebar a{color:#e8eefc}
   .topbar .tabs .tab.active,.topbar .top-tabs .top-tab.active,
   .topbar .tabs-container .tab-item.active{color:#fff !important}
 }
+
+/* ===== Audit C 2026-12-28: phone/UX blockers =====
+   Light-mode variables were overwritten by the dark :root layer
+   (--muted #a9bccf on white ≈1.9:1 for field labels/codes). */
+body:not(.dark):not(.dark-mode){
+  --bg:#f4f6fb;--card:#ffffff;--panel:#ffffff;--text:#1c2333;--muted:#4b5870;
+  --faint:#5b6a84;--border:#d7deeb;--line:#d7deeb;--input:#f8fafc;--chip:#eef1f9}
+body:not(.dark):not(.dark-mode) .field label,
+body:not(.dark):not(.dark-mode) .code,
+body:not(.dark):not(.dark-mode) .sync-status,
+body:not(.dark):not(.dark-mode) .stat span,
+body:not(.dark):not(.dark-mode) .group-label{color:#4b5870 !important}
+/* 48px touch targets: sidebar close + checkbox rows */
+.sidebar .close-btn,.close-btn{min-width:48px !important;min-height:48px !important;
+  display:grid;place-items:center;padding:0 !important}
+label:has(>input[type="checkbox"]){min-height:48px;display:flex;align-items:center;gap:10px;cursor:pointer}
+input[type="checkbox"]{width:22px;height:22px;flex:none;accent-color:#b45309}
+/* bottom/top tabs must not show (or be tappable) on the login screen */
+body:has(#appView[hidden]) .topbar .tabs-container,
+body:has(#appView[hidden]) .topbar .tabs{display:none !important}
+@media(max-width:820px){
+  .btn,button,input,select,textarea{min-height:48px}
+  .side-section a{min-height:50px}
+}
