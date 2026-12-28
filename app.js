@@ -11,9 +11,55 @@ try {
   for (const k of olds) localStorage.removeItem(k);
 } catch (e) {}
 /* eduneers_session_migrate */
+/* ثيم موحّد + روابط على نفس الاستضافة (audit 2026-12-28):
+   على Vercel الروابط تفضل Vercel (جلسة منفصلة لكل دومين)، وعلى GitHub
+   تفضل GitHub (جلسة مشتركة نفس الـorigin). نفس التاب دايماً. */
+(function () {
+  try {
+    if (/\.vercel\.app$/.test(location.hostname)) {
+      var map = { 'Eduneers-Owner': 'https://eduneers-owner.vercel.app/',
+                  'Eduneers-Grades': 'https://eduneers-grades.vercel.app/',
+                  'Eduneers-Attendance': 'https://eduneers-attendance.vercel.app/' };
+      document.querySelectorAll('a[href*="eng-minahanna.github.io/Eduneers-"]').forEach(function (a) {
+        for (var k in map) if (a.href.indexOf('/' + k + '/') !== -1) {
+          a.href = map[k] + (a.hash || ''); break;
+        }
+      });
+    }
+  } catch (e) {}
+})();
+function eduneersTheme() {
+  try {
+    return localStorage.getItem('eduneers_theme') ||
+      localStorage.getItem('eduneers_owner_theme') ||
+      localStorage.getItem('gk-theme') || null;
+  } catch (e) { return null; }
+}
+function applySharedTheme(theme, save) {
+  var dark = theme === 'dark';
+  document.documentElement.dataset.theme = dark ? 'dark' : 'light';
+  document.documentElement.setAttribute('data-bs-theme', dark ? 'dark' : 'light');
+  if (document.body) {
+    document.body.classList.toggle('dark', dark);
+    document.body.classList.toggle('dark-mode', dark);
+  }
+  var btn = document.getElementById('themeBtn');
+  if (btn) btn.textContent = dark ? '☀️' : '🌙';
+  if (save) {
+    try {
+      localStorage.setItem('eduneers_theme', dark ? 'dark' : 'light');
+      localStorage.setItem('eduneers_owner_theme', dark ? 'dark' : 'light');
+      localStorage.setItem('gk-theme', dark ? 'dark' : 'light');
+    } catch (e) {}
+  }
+}
+function toggleSharedTheme() {
+  applySharedTheme(document.documentElement.dataset.theme === 'dark' ? 'light' : 'dark', true);
+}
+
 
 /* شريط تحميل حقيقي بالحالة لحد ما يظهر تم */
-let loadRaf = null, loadPct = 0, loadLast = 0;
+let loadRaf = null, loadPct = 0, loadLast = 0, loadActive = 0;
 function loadFill(p) {
   const f = document.getElementById('loadBarFill');
   if (f) f.style.transform = 'scaleX(' + (p / 100) + ')';
@@ -21,6 +67,7 @@ function loadFill(p) {
 function loadStart(text) {
   const bar = document.getElementById('loadBar');
   if (!bar) return;
+  loadActive++;
   bar.hidden = false;
   bar.classList.remove('done', 'fail');
   document.getElementById('loadBarText').textContent = '⏳ ' + text;
@@ -43,6 +90,8 @@ function loadStart(text) {
 function loadDone(text) {
   const bar = document.getElementById('loadBar');
   if (!bar) return;
+  loadActive = Math.max(0, loadActive - 1);
+  if (loadActive > 0) return; // لسه في طلبات شغالة، ما نظهرش تم بدري
   cancelAnimationFrame(loadRaf);
   bar.classList.add('done');
   loadFill(100);
@@ -52,6 +101,7 @@ function loadDone(text) {
 function loadFail(text) {
   const bar = document.getElementById('loadBar');
   if (!bar) return;
+  loadActive = 0;
   cancelAnimationFrame(loadRaf);
   bar.classList.add('fail');
   loadFill(100);
@@ -70,15 +120,15 @@ const LOAD_LABELS = {
   bulkSetValues: 'حفظ درجات كل الطلاب', postAnnouncement: 'نشر الإعلان',
   listAnnouncements: 'تحميل الإعلانات', logout: 'تسجيل الخروج',
 };
-async function api(action, payload = {}) {
+async function api(action, payload = {}, opts = {}) {
   const label = LOAD_LABELS[action] || action;
-  loadStart(label + '…');
+  if (!opts.silent) loadStart(label + '…');
   try {
     const out = await apiRaw(action, payload);
-    loadDone(label);
+    if (!opts.silent) loadDone(label);
     return out;
   } catch (e) {
-    loadFail(label + ': ' + e.message);
+    if (!opts.silent) loadFail(label + ': ' + e.message);
     throw e;
   }
 }
@@ -144,14 +194,8 @@ function clearCache() { localStorage.removeItem(CACHE_KEY); }
 const canWrite = () => state.me && WRITE_ROLES.includes(state.me.role);
 
 /* ---------- الثيم ---------- */
-function applyTheme(theme) {
-  document.documentElement.dataset.theme = theme;
-  $("themeBtn").textContent = theme === "dark" ? "☀️" : "🌙";
-  localStorage.setItem(THEME_KEY, theme);
-}
-applyTheme(localStorage.getItem(THEME_KEY) || "light");
-$("themeBtn").addEventListener("click", () =>
-  applyTheme(document.documentElement.dataset.theme === "dark" ? "light" : "dark"));
+applySharedTheme(eduneersTheme() || "light", false);
+$("themeBtn").addEventListener("click", toggleSharedTheme);
 
 /* ---------- رابط الـBackend ---------- */
 function backendUrl() {
@@ -182,6 +226,11 @@ $("saveBackendBtn").addEventListener("click", () => {
   const url = $("backendUrlInput").value.trim();
   if (!/^https:\/\/script\.google\.com\/macros\/s\/[\w-]+\/exec$/.test(url)) {
     $("setupError").textContent = "الرابط مش شكله رابط Web App. لازم ينتهي بـ /exec ويبدأ بـ https://script.google.com/macros/s/";
+    $("setupError").hidden = false;
+    return;
+  }
+  if (url !== (CFG.backendUrl || "").trim()) {
+    $("setupError").textContent = "الرابط موحّد من إعدادات المنظومة ومش بيتغيّر من هنا.";
     $("setupError").hidden = false;
     return;
   }
@@ -309,6 +358,8 @@ const ACCOUNT_PROBLEM = "يوجد مشكلة في حسابك، برجاء الر
 function forceOut(message) {
   clearStoredAuth();
   clearCache();
+  for (const k of ["eduneers_attendance_cache", "eduneers_grades_cache", "gk-auth"])
+    try { localStorage.removeItem(k); } catch (e) {}
   state.me = null;
   state.users = [];
   state.groups = [];
@@ -355,7 +406,7 @@ async function restoreOrLogin() {
     if (!session) {
       // جلسة مؤقتة قديمة: رقّيها لجلسة دائمة لو الـBackend اتحدّث.
       try {
-        const data = await api("login");
+        const data = await api("login", {}, { silent: true });
         saveSession(data.sessionToken);
         saveIdTokenFallback(null);
         state.idToken = null;
@@ -365,7 +416,7 @@ async function restoreOrLogin() {
         if (e.code !== "unknown_action") throw e;
       }
     }
-    handleMe(await api("me"));
+    handleMe(await api("me", {}, { silent: true }));
   } catch (e) {
     if (isAccountGone(e)) { forceOut(ACCOUNT_PROBLEM); return; }
     // مشكلة شبكة أو سيرفر: ما نخرّجكش، خليك جوه بالبيانات المحلية.
@@ -384,6 +435,8 @@ async function logout() {
   try { if (state.sessionToken) await api("logout"); } catch (e) { /* امسح محلياً على أي حال */ }
   clearStoredAuth();
   clearCache();
+  for (const k of ["eduneers_attendance_cache", "eduneers_grades_cache", "gk-auth"])
+    try { localStorage.removeItem(k); } catch (e) {}
   state.me = null;
   state.users = [];
   state.groups = [];
@@ -409,24 +462,27 @@ function enterApp(opts = {}) {
 }
 
 /* ---------- تحميل البيانات ---------- */
-async function loadAll() {
+async function loadAll(userTap) {
+  if (userTap === true) loadStart("تحديث البيانات…");
   setLoading(true);
   showError("");
   try {
-    const [usersData, groupsData] = await Promise.all([api("listUsers"), api("listGroups")]);
+    const [usersData, groupsData] = await Promise.all([api("listUsers", {}, { silent: true }), api("listGroups", {}, { silent: true })]);
+    if (userTap === true) loadDone("تحديث البيانات");
     state.users = usersData.users;
     state.groups = groupsData.groups;
     saveCache();
     renderUsers();
     renderGroups();
   } catch (e) {
+    if (userTap === true) loadFail("تحديث البيانات: " + e.message);
     if (isAccountGone(e)) { forceOut(ACCOUNT_PROBLEM); return; }
     showError(e.message);
   } finally {
     setLoading(false);
   }
 }
-$("refreshBtn").addEventListener("click", loadAll);
+$("refreshBtn").addEventListener("click", () => loadAll(true));
 
 /* ---------- تبويبات ---------- */
 /* Android/browser back button: undo the last in-site tap instead of
@@ -663,7 +719,7 @@ function renderMonitor() {
          style="width:${g.sheetId ? 100 : 4}%"></div></div>
        <span>${g.sheetId ? "✓" : "—"}</span></div>`).join("");
   if (state.me && state.me.role === "Owner") {
-    api("listAudit").then((out) => {
+    api("listAudit", {}, { silent: true }).then((out) => {
       $("recentAudit").innerHTML = (out.audit || []).slice(0, 8).map((r) =>
         '<div class="audit-row"><b>' + (ACTION_AR[r.action] || r.action) + "</b>" +
         (describeAudit(r) ? " — " + describeAudit(r) : "") +
@@ -850,7 +906,7 @@ window.addEventListener('storage', (e) => {
   if ((e.oldValue || null) === (e.newValue || null)) return; // مفيش تغيير حقيقي
   if (!e.newValue) {
     // خروج من موقع تاني: امسح الكاش المحلي عشان ما يدخلش ببيانات قديمة
-    for (const k of ['eduneers_attendance_cache','eduneers_dashboard_cache','eduneers_grades_cache','eduneers_id_token_fallback'])
+    for (const k of ['eduneers_attendance_cache','eduneers_dashboard_cache','eduneers_grades_cache','eduneers_id_token_fallback','gk-auth'])
       try { localStorage.removeItem(k); } catch (err) {}
   }
   location.reload();

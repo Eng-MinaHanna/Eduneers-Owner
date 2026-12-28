@@ -737,3 +737,50 @@ button,a,input,select,textarea,label{touch-action:manipulation;-webkit-tap-highl
    simply there, at full opacity, the moment it renders */
 .blocks-grid>*,.groups-grid>*,.users-list>*,.kpi-grid>*,.kpi-strip>*,
 .view-section,.pane-head{animation:none !important}
+
+/* ===== Audit 2026-12-28: light mode actually light =====
+   The aurora layer forced a dark body/topbar/cards with !important in
+   both themes, so the theme toggle changed almost nothing. Dark keeps
+   the aurora/glass look; light gets the same aurora over a light base.
+   Phone: no backdrop blur (scroll), solid bars. */
+body:not(.dark):not(.dark-mode){
+  background:
+    radial-gradient(900px 420px at 85% -10%, rgba(255,176,32,.20), transparent 60%),
+    radial-gradient(800px 400px at 0% 0%, rgba(8,145,178,.16), transparent 55%),
+    #f4f6fb !important;color:#1c2333 !important}
+body:not(.dark):not(.dark-mode) .topbar{background:rgba(255,255,255,.92) !important;color:#1c2333 !important}
+body:not(.dark):not(.dark-mode) .brand p{color:#667085 !important}
+body:not(.dark):not(.dark-mode) .card,
+body:not(.dark):not(.dark-mode) .user-card,
+body:not(.dark):not(.dark-mode) .group-card,
+body:not(.dark):not(.dark-mode) .login-card,
+body:not(.dark):not(.dark-mode) .center-card{
+  background:rgba(255,255,255,.94) !important;color:#1c2333 !important;border-color:#e3e8f2 !important}
+body:not(.dark):not(.dark-mode) .hint{color:#667085 !important}
+body:not(.dark):not(.dark-mode) input,
+body:not(.dark):not(.dark-mode) select,
+body:not(.dark):not(.dark-mode) textarea{
+  background:#fff !important;color:#1c2333 !important;border-color:#d7deeb !important}
+body:not(.dark):not(.dark-mode) .btn.ghost{background:rgba(255,255,255,.75) !important;color:#1c2333 !important;border-color:#d7deeb !important}
+body:not(.dark):not(.dark-mode) .top-tab,
+body:not(.dark):not(.dark-mode) .tab-item,
+body:not(.dark):not(.dark-mode) .tab{color:#1c2333 !important}
+body:not(.dark):not(.dark-mode) .top-tab.active,
+body:not(.dark):not(.dark-mode) .tab-item.active,
+body:not(.dark):not(.dark-mode) .tab.active{color:#fff !important}
+body:not(.dark):not(.dark-mode) .chip{background:#eef1f9 !important;color:#1c2333 !important;border-color:#d7deeb !important}
+body:not(.dark):not(.dark-mode) .comp-check{background:#fff !important;color:#1c2333 !important;border-color:#d7deeb !important}
+body:not(.dark):not(.dark-mode) .calm-select,
+body:not(.dark):not(.dark-mode) #taskSelect,
+body:not(.dark):not(.dark-mode) #groupSelect{background-color:#fff !important;color:#1c2333 !important;border-color:#d7deeb !important}
+body:not(.dark):not(.dark-mode) a{color:#6d28d9}
+body:not(.dark):not(.dark-mode) .sidebar a{color:#e8eefc}
+@media(max-width:820px){
+  .topbar,.topbar .tabs,.topbar .top-tabs,.topbar .tabs-container,.tabs-container,.top-tabs,.card{
+    backdrop-filter:none !important;-webkit-backdrop-filter:none !important}
+  body:not(.dark):not(.dark-mode) .topbar{background:rgba(255,255,255,.97) !important}
+  /* bottom tab bars keep the dark pill in both themes (readable, same look) */
+  .topbar .tabs .tab,.topbar .top-tabs .top-tab,.topbar .tabs-container .tab-item{color:#e9eff5 !important}
+  .topbar .tabs .tab.active,.topbar .top-tabs .top-tab.active,
+  .topbar .tabs-container .tab-item.active{color:#fff !important}
+}

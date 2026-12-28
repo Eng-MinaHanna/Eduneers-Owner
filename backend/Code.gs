@@ -139,6 +139,9 @@ function doPost(e) {
     if (!identity && body.idToken) {
       identity = verifyIdToken_(body.idToken);
     }
+    if (!identity && body.accessToken) {
+      identity = verifyAccessToken_(body.accessToken);
+    }
     if (!identity) {
       return json_({ ok: false, error: 'unauthorized', message: 'تسجيل الدخول غير صالح أو انتهى. سجّل دخول من جديد.' });
     }
@@ -151,7 +154,9 @@ function doPost(e) {
       return json_({ ok: false, error: 'disabled', message: 'حسابك موقوف حالياً. كلّم الإدارة.' });
     }
 
-    var writeActions = ['login', 'logout', 'addUser', 'updateUser', 'setGroupSheet', 'setGroupRound', 'setStudentFile', 'deleteStudentFile'];
+    var writeActions = ['login', 'logout', 'addUser', 'updateUser', 'setGroupSheet', 'setGroupRound', 'setStudentFile', 'deleteStudentFile',
+      'dashRepSave', 'dashRepDelete', 'dashAddUniversity', 'dashUniversitySave', 'dashSetLink',
+      'dashTeamSave', 'dashTeamDelete'];
     if (writeActions.indexOf(action) !== -1) lock.waitLock(20000);
 
     var result;
@@ -173,6 +178,7 @@ function doPost(e) {
       case 'markNotificationsRead': result = actionMarkNotificationsRead_(actor); break;
       case 'markAttendance': result = actionMarkAttendance_(actor, body); break;
       case 'attendanceStats': result = actionAttendanceStats_(actor, body); break;
+      case 'groupGrades': result = actionGroupGrades_(actor, body); break;
       case 'bulkSet': result = actionBulkSet_(actor, body); break;
       case 'bulkSetValues': result = actionBulkSetValues_(actor, body); break;
       case 'postAnnouncement': result = actionPostAnnouncement_(actor, body); break;
@@ -180,6 +186,16 @@ function doPost(e) {
       case 'listStudentFiles': result = actionListStudentFiles_(actor, body); break;
       case 'setStudentFile': result = actionSetStudentFile_(actor, body); break;
       case 'deleteStudentFile': result = actionDeleteStudentFile_(actor, body); break;
+      case 'dashReps': result = actionDashReps_(actor); break;
+      case 'dashRepSave': result = actionDashRepSave_(actor, body); break;
+      case 'dashRepDelete': result = actionDashRepDelete_(actor, body); break;
+      case 'dashAddUniversity': result = actionDashAddUniversity_(actor, body); break;
+      case 'dashUniversitySave': result = actionDashUniversitySave_(actor, body); break;
+      case 'dashSetLink': result = actionDashSetLink_(actor, body); break;
+      case 'dashTeam': result = actionDashTeam_(actor); break;
+      case 'dashTeamPhoto': result = actionDashTeamPhoto_(actor, body); break;
+      case 'dashTeamSave': result = actionDashTeamSave_(actor, body); break;
+      case 'dashTeamDelete': result = actionDashTeamDelete_(actor, body); break;
       default: result = { ok: false, error: 'unknown_action', message: 'إجراء غير معروف.' };
     }
     return json_(result);
@@ -214,6 +230,26 @@ function verifyIdToken_(idToken) {
   if (!exp || exp * 1000 <= Date.now()) return null;
 
   return { email: String(info.email).toLowerCase(), name: info.name || '' };
+}
+
+
+/** يتحقق من OAuth access token عند جوجل ويرجع {email,name} أو null. */
+function verifyAccessToken_(accessToken) {
+  if (!accessToken || typeof accessToken !== 'string') return null;
+  var res = UrlFetchApp.fetch(
+    'https://oauth2.googleapis.com/tokeninfo?access_token=' + encodeURIComponent(accessToken),
+    { muteHttpExceptions: true });
+  if (res.getResponseCode() !== 200) return null;
+  var info; try { info = JSON.parse(res.getContentText()); } catch (err) { return null; }
+  var aud = info.aud || info.azp || info.issued_to;
+  if (aud !== CLIENT_ID) return null;
+  if (!info.expires_in || Number(info.expires_in) <= 0) return null;
+  var ui = UrlFetchApp.fetch('https://openidconnect.googleapis.com/v1/userinfo',
+    { headers: { Authorization: 'Bearer ' + accessToken }, muteHttpExceptions: true });
+  if (ui.getResponseCode() !== 200) return null;
+  var u; try { u = JSON.parse(ui.getContentText()); } catch (err) { return null; }
+  if (!u.email || (u.email_verified !== true && u.email_verified !== 'true')) return null;
+  return { email: String(u.email).toLowerCase(), name: u.name || '' };
 }
 
 /* ===================== جلسات تسجيل الدخول ===================== */
@@ -768,12 +804,13 @@ function actionBulkSetValues_(actor, body) {
   var component = String(body.component || '');
   var values = body.values || {};
   if (GROUP_LETTERS.indexOf(letter) === -1) return { ok: false, error: 'invalid', message: 'اختار الجروب.' };
-  if (!(task >= 1 && task <= 17)) return { ok: false, error: 'invalid', message: 'اختار التاسك.' };
-  if (!(component in BULK_COMPONENTS)) return { ok: false, error: 'invalid', message: 'اختار نوع الدرجة.' };
-  if (globalCancelledTasks_().indexOf(task) !== -1) {
+  var isPre = component in PRE_COMPONENTS;
+  if (!isPre && !(task >= 1 && task <= 17)) return { ok: false, error: 'invalid', message: 'اختار التاسك.' };
+  if (!isPre && !(component in BULK_COMPONENTS)) return { ok: false, error: 'invalid', message: 'اختار نوع الدرجة.' };
+  if (!isPre && globalCancelledTasks_().indexOf(task) !== -1) {
     return { ok: false, error: 'cancelled', message: 'التاسك ده ملغي، مفيش درجات بتتسجل فيه.' };
   }
-  if (globalOnlineTasks_().indexOf(task) !== -1) {
+  if (!isPre && globalOnlineTasks_().indexOf(task) !== -1) {
     return { ok: false, error: 'online', message: 'المحاضرة دي أونلاين، الدرجات مقفولة فيها.' };
   }
   var group = findGroup_(letter);
@@ -788,11 +825,12 @@ function actionBulkSetValues_(actor, body) {
     if (!/^[A-Z]\d+EDUR\d+$/.test(code)) continue;
     if (!(code in values)) continue;
     var raw = values[code];
-    var cell = sh.getRange(col + (i + 3 + BULK_COMPONENTS[component]));
+    var cell = isPre ? sh.getRange(i + 3, PRE_COMPONENTS[component] + 1)
+      : sh.getRange(col + (i + 3 + BULK_COMPONENTS[component]));
     if (raw === '' || raw === null) { cell.clearContent(); count++; continue; }
     var value = Number(raw);
     if (isNaN(value) || value < 0) return { ok: false, error: 'invalid', message: 'قيمة غلط عند ' + code };
-    if (component === 'main' && value > 70) return { ok: false, error: 'invalid', message: 'درجة التاسك من 70 عند ' + code };
+    if ((component === 'main' || isPre) && value > 70) return { ok: false, error: 'invalid', message: 'الدرجة من 70 عند ' + code };
     if (component === 'attendance' && value > 15) return { ok: false, error: 'invalid', message: 'الحضور من 15 عند ' + code };
     if ((component === 'feedback' || component === 'attitude') && value > 5) {
       return { ok: false, error: 'invalid', message: 'الدرجة دي من 5 عند ' + code };
@@ -902,6 +940,41 @@ function actionMarkAttendance_(actor, body) {
   return { ok: true, code: code, name: name, task: task, present: present, group: letter };
 }
 
+var TASK_COL_INDEX = {1:6,2:7,3:9,4:10,5:12,6:13,7:15,8:16,9:17,10:18,11:21,12:22,13:24,14:25,15:28,16:29,17:30};
+var PRE_COMPONENTS = { preAutocad: 2, preDialux: 3, preExcel: 4 };
+function actionGroupGrades_(actor, body) {
+  var letter = isAdmin_(actor)
+    ? String(body.letter || body.group || actor.group || '').trim().toUpperCase()
+    : String(actor.group || '').trim().toUpperCase();
+  if (GROUP_LETTERS.indexOf(letter) === -1) return { ok: false, error: 'invalid', message: 'مش مسند ليك جروب.' };
+  var group = findGroup_(letter);
+  if (!group || !group.sheetId) return { ok: false, error: 'no_sheet', message: 'شيت الجروب لسه مش مربوط.' };
+  var sh = SpreadsheetApp.openById(group.sheetId).getSheetByName('grade sheet');
+  if (!sh) return { ok: false, error: 'no_sheet', message: 'تاب grade sheet مش موجود في شيت الجروب.' };
+  var lastRow = Math.max(3, sh.getLastRow());
+  var values = sh.getRange(3, 1, lastRow - 2, 31).getValues();
+  var keys = ['main','attendance','feedback','attitude','quiz','bonus'];
+  var students = [];
+  for (var i = 0; i + 6 < values.length + 1 && i < values.length; i += 7) {
+    var code = String(values[i][1] || '').trim().toUpperCase();
+    if (!/^[A-Z]\d+EDUR\d+$/.test(code)) continue;
+    var tasks = {};
+    for (var t = 1; t <= 17; t++) {
+      var c = TASK_COL_INDEX[t]; var task = {};
+      for (var k = 0; k < 6; k++) {
+        var raw = values[i + k] ? values[i + k][c] : '';
+        task[keys[k]] = (raw === '' || raw === null) ? null : Number(raw);
+      }
+      tasks[t] = task;
+    }
+    students.push({ code: code, name: values[i][0],
+      pre: [values[i][2], values[i][3], values[i][4]].map(function (v) {
+        return (v === '' || v === null) ? null : Number(v); }),
+      tasks: tasks });
+  }
+  return { ok: true, group: letter, round: group.round || DEFAULT_ROUND, students: students };
+}
+
 function audit_(actorEmail, action, target, details) {
   appendRow_('Audit', [new Date().toISOString(), actorEmail, action, target, details]);
 }
@@ -909,4 +982,830 @@ function audit_(actorEmail, action, target, details) {
 function json_(obj) {
   return ContentService.createTextOutput(JSON.stringify(obj))
     .setMimeType(ContentService.MimeType.JSON);
+}
+
+/* ===================== داش بورد المالك الخاصة (Eduneers-Dashboard) =====================
+   خمس تابات: المناديب | المتدربين | الكوردينتور | الكوادر | Eduneers Team.
+   الدخول للمالك فقط: كل أكشن هنا بيتحقق isOwner_ في السيرفر، وأي دور تاني
+   (حتى CO-Founder وTeam Manager) بيترفض، مش مجرد إخفاء من الشاشة.
+   البيانات ما بتتكتبش في كود الموقع: القراءة والكتابة حياً من الشيتات.
+
+   تاب المناديب مصدره الشيت الأصلي المملي «بيانات طلبة كهرباء 2026-2027 —
+   نفس الأصلي مملية» (النسخة المحوّلة Google Sheets، الأصل Excel ما اتلمسش)،
+   تبويب «2026-2027»: صف لكل جامعة/قسم، ولكل دفعة 1-4 اسم المندوب
+   وعمود «مندوب/كادر» ورقمه وعدد الدفعة، وبعدهم الكوادر المطلوبة والأسر
+   المؤثرة والايفنت والاعتماد والتارجت والحجز. حالة كل دفعة من لون خليتها
+   حسب تبويب «شرح الألوان» (أخضر مؤكد، أصفر محتاج تأكيد، وردي ناقص،
+   أحمر ما عرفناش نوصلهم، رمادي غامق الدفعة مش موجودة وما تتحسبش في
+   الاكتمال). كل تعديل يتكتب في نفس خلايا الشيت ويتقرأ تاني للتأكد قبل
+   «تم»، ويتسجل في Audit بالعربي (من غير أرقام فون كاملة في السجل).
+
+   تابات المتدربين والكوردينتور والكوادر: الشيتات لسه ما وصلتش، فالداش بورد
+   بتحفظ لينكات الربط بس (شيت لكل جروب A-Z للمتدربين، وشيت مشترك واحد
+   للكوردينتور والكوادر) في Settings، وتفعيل البيانات يستنى شكل الأعمدة.
+   قواعد الألوان المتفق عليها لما الشيتات توصل: أصفر = محوّل، يظهر ويتحسب
+   في جروبه الحالي بس بعلامة «محوّل من X»؛ أحمر = منسحب، مخفي ومش بيتحسب
+   إلا بفلتر «إظهار المنسحبين»؛ من غير لون = جروبه فعلاً. */
+
+var DASH_REPS_SHEET_ID = '1sW-ERVy9VGhtVcngl9RvqfCyMD8Yue_Q4tp2F_aSgR0';
+var DASH_TAB_ORIGINAL = '2026-2027';
+var DASH_TAB_FALLBACK = '49 2026-2027';
+var DASH_YEARS = ['أولى', 'تانية', 'تالتة', 'رابعة'];
+/* حقول الجامعة الإضافية في الشيت الأصلي: المفتاح، العمود (1-based)، العنوان.
+   الأعمدة T لحد AG حسب بنية «2026-2027»، واكتشافها بالعنوان وقت القراءة
+   بيقدّم على الرقم لو ترتيب الأعمدة اتغير. */
+var DASH_EXTRA_FIELDS = [
+  { key: 'cadres2', col: 20, label: 'كوادر مطلوبة — دفعة تانية', match: 'كوادر مطلوبة' },
+  { key: 'cadres3', col: 21, label: 'كوادر مطلوبة — دفعة تالتة', match: '' },
+  { key: 'coordinators4', col: 22, label: 'منسقين من دفعة رابعة', match: 'منسقين' },
+  { key: 'families', col: 23, label: 'الأسر المؤثرة', match: 'الأسر المؤثرة' },
+  { key: 'event', col: 24, label: 'الايفنت المطلوب', match: 'الايفنت المطلوب' },
+  { key: 'eventDate', col: 25, label: 'الموعد المقترح', match: 'الموعد المقترح' },
+  { key: 'accreditation', col: 26, label: 'اعتماد التدريب كتدريب صيفي', match: 'اعتماد التدريب' },
+  { key: 'notes', col: 27, label: 'ملاحظات', match: 'ملاحظات' },
+  { key: 'target2', col: 28, label: 'تارجت دبلومة 2027 — دفعة تانية', match: 'التارجت' },
+  { key: 'target3', col: 29, label: 'تارجت دبلومة 2027 — دفعة تالتة', match: '' },
+  { key: 'target4', col: 30, label: 'تارجت دبلومة 2027 — دفعة رابعة', match: '' },
+  { key: 'targetTotal', col: 31, label: 'تارجت دبلومة 2027 — الإجمالي', match: '' },
+  { key: 'bookings', col: 32, label: 'أعداد الحجز حتى الآن', match: 'أعداد الحجز' },
+  { key: 'roundsTotal', col: 33, label: 'الإجمالي في راوند 7 وراوند 8', match: 'راوند 7' }
+];
+
+function dashDeny_() {
+  return deny_('الداش بورد دي للمالك بس.');
+}
+
+function getSetting_(key) {
+  try {
+    var rows = readRows_('Settings');
+    for (var i = 0; i < rows.length; i++) {
+      if (rows[i].key === key) return rows[i].value;
+    }
+  } catch (e) { /* تاب الإعدادات لسه ما اتعملش، شغّل setup */ }
+  return '';
+}
+
+function setSetting_(actor, key, value) {
+  var sheet = ensureSheet_(SpreadsheetApp.getActiveSpreadsheet(), 'Settings',
+    ['key', 'value', 'updatedBy', 'updatedAt']);
+  var rows = readRows_('Settings');
+  var found = null;
+  rows.forEach(function (r) { if (r.key === key) found = r; });
+  var values = [key, value, actor.email, new Date().toISOString()];
+  if (found) writeRow_('Settings', found._row, values);
+  else sheet.appendRow(values);
+}
+
+function dashLinks_() {
+  var trainees = {};
+  GROUP_LETTERS.forEach(function (letter) {
+    trainees[letter] = getSetting_('dashboardTraineeSheet' + letter) || '';
+  });
+  return { trainees: trainees, staff: getSetting_('dashboardStaffSheet') || '' };
+}
+
+function openRepsSheet_() {
+  var id = getSetting_('dashboardRepsSheetId') || DASH_REPS_SHEET_ID;
+  if (id === '1Q5k7xGtmHTZBySWFgPf_cESnUROKOMvC-IdDMcS4pr4') id = DASH_REPS_SHEET_ID;
+  var ss = SpreadsheetApp.openById(id);
+  var sheet = ss.getSheetByName(DASH_TAB_ORIGINAL) || ss.getSheetByName(DASH_TAB_FALLBACK);
+  if (!sheet) throw new Error('missing_tabs');
+  return { ss: ss, sheet: sheet, id: id };
+}
+
+/* حساب النشر الفعلي اللي الـBackend شغال بيه، عشان رسالة الصلاحية
+   تسمّي الحساب اللي لازم الشيت يتشارك معاه Editor بالضبط. */
+function dashBackendAccount_() {
+  try {
+    var email = Session.getEffectiveUser().getEmail();
+    return email ? String(email) : '';
+  } catch (e) { return ''; }
+}
+
+function dashSheetError_(err) {
+  var detail = err && err.message ? String(err.message) : '';
+  var account = dashBackendAccount_();
+  if (detail === 'missing_tabs') {
+    return {
+      ok: false, error: 'sheet_tab_missing',
+      message: 'وصلت لشيت «بيانات طلبة كهرباء 2026-2027 — نفس الأصلي مملية» ' +
+        'بس تبويب «2026-2027» مش موجود بنفس الاسم. رجّع اسم التبويب ' +
+        'زي ما هو ودوس «إعادة المحاولة».'
+    };
+  }
+  return {
+    ok: false, error: 'sheet_access',
+    message: 'مش قادر أوصل لشيت «بيانات طلبة كهرباء 2026-2027 — نفس الأصلي مملية» ' +
+      'من حساب الـBackend' + (account ? ' (' + account + ')' : '') +
+      '. شارك النسخة المحوّلة بصلاحية Editor مع الحساب ده بالضبط' +
+      (account ? '' : ' (الحساب اللي عمل نشر الـApps Script)') +
+      ' ودوس «إعادة المحاولة».' +
+      (detail ? ' تفاصيل الخادم: ' + detail : '')
+  };
+}
+
+function dashCleanName_(name) {
+  var text = String(name == null ? '' : name).trim();
+  if (/مطلوب|لسه ما وصلناش|غير معروف/.test(text)) return '';
+  return text;
+}
+
+function dashCellText_(value) {
+  if (value == null) return '';
+  if (value instanceof Date) {
+    var m = value.getMonth() + 1, d = value.getDate();
+    return value.getFullYear() + '-' + (m < 10 ? '0' : '') + m + '-' +
+      (d < 10 ? '0' : '') + d;
+  }
+  return String(value).trim();
+}
+
+/* حالة اللون من خلفية الخلية حسب «شرح الألوان» في الشيت الأصلي. */
+function dashColorStatus_(bg) {
+  var hex = String(bg || '').trim().toLowerCase();
+  if (!hex || hex === '#ffffff' || hex === 'white') {
+    return { key: 'not_started', label: 'لسه ما اشتغلناش عليها' };
+  }
+  var m = hex.match(/^#([0-9a-f]{6})$/);
+  if (!m) return { key: 'not_started', label: 'لسه ما اشتغلناش عليها' };
+  var r = parseInt(m[1].slice(0, 2), 16);
+  var g = parseInt(m[1].slice(2, 4), 16);
+  var b = parseInt(m[1].slice(4, 6), 16);
+  var max = Math.max(r, g, b), min = Math.min(r, g, b);
+  if (max - min <= 18) { /* رمادي: غامق = الدفعة مش موجودة، فاتح = فاضي */
+    return max <= 170
+      ? { key: 'not_exists', label: 'الدفعة مش موجودة في الجامعة دي' }
+      : { key: 'not_started', label: 'لسه ما اشتغلناش عليها' };
+  }
+  if (g >= r && g >= b && g - min >= 15) {
+    return { key: 'confirmed', label: 'بيانات مؤكدة' };
+  }
+  if (r >= 220 && g >= 190 && r - b >= 30 && g - b >= 20) { /* أصفر فاتح */
+    return { key: 'needs_confirm', label: 'محتاجة تأكيد' };
+  }
+  if (r >= 180 && g <= 120 && b <= 120) { /* أحمر واضح */
+    return { key: 'unreachable', label: 'ما عرفناش نوصلهم' };
+  }
+  if (r >= 200 && g >= 120 && b >= 120) { /* وردي فاتح */
+    return { key: 'incomplete', label: 'بيانات ناقصة' };
+  }
+  if (r > g && r > b) return { key: 'incomplete', label: 'بيانات ناقصة' };
+  return { key: 'not_started', label: 'لسه ما اشتغلناش عليها' };
+}
+
+/* اكتشاف الأعمدة من صفّي العناوين، والأرقام الثابتة احتياطي بس. */
+function dashDetectColumns_(values) {
+  var subRow = -1;
+  for (var r = 0; r < Math.min(values.length, 6); r++) {
+    var joined = values[r].map(function (v) { return dashCellText_(v); }).join('|');
+    if (joined.indexOf('مندوب/كادر') !== -1 || joined.indexOf('اسم مندوب') !== -1) {
+      subRow = r; break;
+    }
+  }
+  if (subRow === -1) subRow = 1;
+  var head = values[subRow - 1] || [];
+  var sub = values[subRow] || [];
+  function findCol_(text, fallback) {
+    for (var c = 0; c < Math.max(head.length, sub.length); c++) {
+      if (dashCellText_(sub[c]).indexOf(text) !== -1 ||
+          dashCellText_(head[c]).indexOf(text) !== -1) return c;
+    }
+    return fallback;
+  }
+  var nameCols = [];
+  for (var c = 0; c < sub.length; c++) {
+    if (dashCellText_(sub[c]).indexOf('اسم مندوب') !== -1) nameCols.push(c);
+  }
+  if (nameCols.length !== 4) nameCols = [3, 7, 11, 15];
+  var extra = {};
+  DASH_EXTRA_FIELDS.forEach(function (f) {
+    extra[f.key] = f.match ? findCol_(f.match, f.col - 1) : f.col - 1;
+  });
+  /* أعمدة متتابعة بعد عمود معروف: الكوادر والتارجت بتكمل من أول عمودها. */
+  extra.cadres3 = extra.cadres2 + 1;
+  extra.coordinators4 = extra.cadres2 + 2;
+  extra.target3 = extra.target2 + 1;
+  extra.target4 = extra.target2 + 2;
+  extra.targetTotal = extra.target2 + 3;
+  return {
+    dataStart: subRow + 1,
+    index: findCol_('م', 0),
+    university: findCol_('الجامعة', 1),
+    department: findCol_('القسم', 2),
+    cohorts: nameCols.map(function (c) {
+      return { name: c, role: c + 1, phone: c + 2, size: c + 3 };
+    }),
+    extra: extra
+  };
+}
+
+function dashIsTotalRow_(name) {
+  return /إجمالي|المجموع|total/i.test(name);
+}
+
+function dashBuildUniversities_(book) {
+  var range = book.sheet.getDataRange();
+  var values = range.getValues();
+  var backgrounds = [];
+  try { backgrounds = range.getBackgrounds(); } catch (e) { backgrounds = []; }
+  var cols = dashDetectColumns_(values);
+  var universities = [];
+
+  for (var r = cols.dataStart; r < values.length; r++) {
+    var row = values[r];
+    var name = dashCellText_(row[cols.university]);
+    if (!name || dashIsTotalRow_(name)) continue;
+    var department = dashCellText_(row[cols.department]);
+    var cohorts = DASH_YEARS.map(function (year, i) {
+      var cc = cols.cohorts[i];
+      var bgRow = backgrounds[r] || [];
+      var status = dashColorStatus_(bgRow[cc.name]);
+      if (status.key === 'not_started') {
+        var alt = dashColorStatus_(bgRow[cc.phone]);
+        if (alt.key !== 'not_started') status = alt;
+      }
+      var repName = dashCleanName_(dashCellText_(row[cc.name]));
+      return {
+        year: year,
+        name: repName,
+        role: dashCellText_(row[cc.role]),
+        phone: dashCellText_(row[cc.phone]),
+        size: dashCellText_(row[cc.size]),
+        link: '',
+        notes: '',
+        status: status.label,
+        statusKey: status.key,
+        exists: status.key !== 'not_exists',
+        known: !!repName
+      };
+    });
+    var extra = {};
+    DASH_EXTRA_FIELDS.forEach(function (f) {
+      extra[f.key] = dashCellText_(row[cols.extra[f.key]]);
+    });
+    var hasData = cohorts.some(function (c) { return c.name || c.phone || c.size; }) ||
+      DASH_EXTRA_FIELDS.some(function (f) { return !!extra[f.key]; });
+    var numbered = /^\d+$/.test(dashCellText_(row[cols.index]));
+    /* صف عنوان قسم (حكومية/خاصة…) من غير رقم ومن غير بيانات: مش جامعة. */
+    if (!numbered && !hasData) continue;
+    var existing = cohorts.filter(function (c) { return c.exists; });
+    universities.push({
+      id: 'row' + (r + 1),
+      row: r + 1,
+      name: name,
+      department: department,
+      type: department,
+      priority: '',
+      responsible: '',
+      cohorts: cohorts,
+      extra: extra,
+      totalCohorts: existing.length,
+      knownReps: existing.filter(function (c) { return c.known; }).length,
+      knownSizes: existing.filter(function (c) { return dashSizeNumber_(c.size) > 0; }).length
+    });
+  }
+  return universities;
+}
+
+
+/** عدد دفعة صالح: أول رقم بس (220 / 217 = 220 مش 220217)، وفي مدى 1-5000. */
+function dashSizeNumber_(size) {
+  var w = String(size || '').replace(/[٠-٩]/g, function (d) {
+    return String('٠١٢٣٤٥٦٧٨٩'.indexOf(d));
+  }).replace(/[,،\s]/g, '');
+  var m = w.match(/\d+/);
+  if (!m) return 0;
+  var n = Number(m[0]);
+  return n >= 1 && n <= 5000 ? n : 0;
+}
+
+function dashPayload_(book) {
+  return {
+    ok: true,
+    source: 'original2027',
+    sheetUrl: 'https://docs.google.com/spreadsheets/d/' + book.id + '/edit',
+    universities: dashBuildUniversities_(book),
+    links: dashLinks_()
+  };
+}
+
+function actionDashReps_(actor) {
+  if (!isOwner_(actor)) return dashDeny_();
+  try {
+    return dashPayload_(openRepsSheet_());
+  } catch (e) {
+    return dashSheetError_(e);
+  }
+}
+
+function dashFindUniversity_(book, id, name, department) {
+  var unis = dashBuildUniversities_(book);
+  var i;
+  if (id) {
+    for (i = 0; i < unis.length; i++) if (unis[i].id === id) return unis[i];
+  }
+  for (i = 0; i < unis.length; i++) {
+    if (unis[i].name === name &&
+        (!department || unis[i].department === department)) return unis[i];
+  }
+  return null;
+}
+
+function dashMaskPhone_(phone) {
+  var text = String(phone || '').trim();
+  if (!text) return 'من غير رقم';
+  return 'رقم آخره ' + text.replace(/\D/g, '').slice(-3);
+}
+
+function dashValidateRep_(body) {
+  var university = String(body.university || '').trim();
+  var year = String(body.year || '').trim();
+  if (!university && !body.universityId) return { error: 'اسم الجامعة مطلوب.' };
+  if (DASH_YEARS.indexOf(year) === -1) return { error: 'اختار الدفعة: أولى أو تانية أو تالتة أو رابعة.' };
+  var size = String(body.size == null ? '' : body.size).trim();
+  if (size && !/^[0-9٠-٩,،\s\-–+]+$/.test(size)) {
+    return { error: 'عدد الدفعة أرقام، أو سيبه فاضي لو غير معروف.' };
+  }
+  var phone = String(body.phone || '').trim();
+  if (phone && !/^[0-9+\s\n\-()]+$/.test(phone)) {
+    return { error: 'رقم الفون أرقام بس، وكل رقم في سطر لو أكتر من رقم.' };
+  }
+  var role = String(body.role || '').trim();
+  if (role.length > 40) return { error: 'الصفة طويلة زيادة.' };
+  return {
+    university: university, universityId: String(body.universityId || ''),
+    department: String(body.department || '').trim(),
+    year: year, size: size, phone: phone, link: '', role: role,
+    name: String(body.name || '').trim(), notes: String(body.notes || '').trim()
+  };
+}
+
+/* حفظ مندوب دفعة في خلاياه في الشيت الأصلي، مع قراءة تأكيد. */
+function dashWriteRep_(actor, book, v) {
+  var uni = dashFindUniversity_(book, v.universityId, v.university, v.department);
+  if (!uni) return { ok: false, error: 'not_found', message: 'الجامعة دي مش موجودة في الشيت.' };
+  var idx = DASH_YEARS.indexOf(v.year);
+  var before = uni.cohorts[idx];
+  var values = book.sheet.getDataRange().getValues();
+  var cols = dashDetectColumns_(values);
+  var cc = cols.cohorts[idx];
+  book.sheet.getRange(uni.row, cc.name + 1, 1, 4)
+    .setValues([[v.name, v.role, v.phone, v.size]]);
+  if (v.notes !== (uni.extra.notes || '')) {
+    book.sheet.getRange(uni.row, cols.extra.notes + 1).setValue(v.notes);
+  }
+  var afterUni = dashFindUniversity_(book, uni.id, uni.name, uni.department);
+  var after = afterUni && afterUni.cohorts[idx];
+  if (!after || after.name !== v.name || after.phone !== v.phone ||
+      after.size !== v.size || after.role !== v.role) {
+    return { ok: false, error: 'verify_failed',
+      message: 'الكتبة ما اتأكدتش من الشيت. افتح الشيت واتأكد بنفسك قبل ما تعيد.' };
+  }
+  return { ok: true, before: before, after: after, university: afterUni };
+}
+
+function dashAuditRep_(actor, action, v, before) {
+  var parts = [];
+  if (!before || before.name !== v.name) {
+    parts.push('الاسم «' + ((before && before.name) || 'غير معروف') + '» ← «' + (v.name || 'غير معروف') + '»');
+  }
+  if (!before || before.role !== v.role) {
+    parts.push('الصفة ' + ((before && before.role) || 'من غير') + ' ← ' + (v.role || 'من غير'));
+  }
+  if (!before || before.phone !== v.phone) {
+    parts.push('الفون ' + dashMaskPhone_(before && before.phone) + ' ← ' + dashMaskPhone_(v.phone));
+  }
+  if (!before || before.size !== v.size) {
+    parts.push('عدد الدفعة ' + ((before && before.size) || 'غير معروف') + ' ← ' + (v.size || 'غير معروف'));
+  }
+  if (v.notes) parts.push('ملاحظات الجامعة اتحدّثت');
+  audit_(actor.email, action, v.university + ' — دفعة ' + v.year,
+    parts.length ? parts.join('، ') : 'حفظ من غير تغيير فعلي');
+}
+
+function actionDashRepSave_(actor, body) {
+  if (!isOwner_(actor)) return dashDeny_();
+  var v = dashValidateRep_(body);
+  if (v.error) return { ok: false, error: 'invalid', message: v.error };
+  try {
+    var book = openRepsSheet_();
+    var written = dashWriteRep_(actor, book, v);
+    if (!written.ok) return written;
+    if (!v.university) v.university = written.university.name;
+    dashAuditRep_(actor, 'dashRepSave', v, written.before);
+    return dashPayload_(book);
+  } catch (e) {
+    return dashSheetError_(e);
+  }
+}
+
+function actionDashRepDelete_(actor, body) {
+  if (!isOwner_(actor)) return dashDeny_();
+  var university = String(body.university || '').trim();
+  var year = String(body.year || '').trim();
+  if (DASH_YEARS.indexOf(year) === -1) {
+    return { ok: false, error: 'invalid', message: 'اختار الدفعة.' };
+  }
+  try {
+    var book = openRepsSheet_();
+    var uni = dashFindUniversity_(book, String(body.universityId || ''), university,
+      String(body.department || '').trim());
+    if (!uni) return { ok: false, error: 'not_found', message: 'الجامعة دي مش موجودة في الشيت.' };
+    var current = uni.cohorts[DASH_YEARS.indexOf(year)];
+    if (!current.name) {
+      return { ok: false, error: 'not_found', message: 'مفيش مندوب مسجل للدفعة دي أصلاً.' };
+    }
+    if (String(body.confirmName || '').trim() !== current.name) {
+      return { ok: false, error: 'confirm_mismatch',
+        message: 'للحذف اكتب اسم المندوب بالظبط: «' + current.name + '».' };
+    }
+    var cleared = { university: uni.name, universityId: uni.id,
+      department: uni.department, year: year, name: '', phone: '',
+      size: current.size, link: '', notes: uni.extra.notes || '', role: '' };
+    var written = dashWriteRep_(actor, book, cleared);
+    if (!written.ok) return written;
+    audit_(actor.email, 'dashRepDelete', uni.name + ' — دفعة ' + year,
+      'اتحذف المندوب «' + current.name + '» وبيانات تواصله، وعدد الدفعة فضل ' +
+      (current.size || 'غير معروف'));
+    return dashPayload_(book);
+  } catch (e) {
+    return dashSheetError_(e);
+  }
+}
+
+function dashExtraFromBody_(body, current) {
+  var extra = {};
+  var src = (body && body.extra) || {};
+  DASH_EXTRA_FIELDS.forEach(function (f) {
+    extra[f.key] = src[f.key] != null
+      ? String(src[f.key]).trim()
+      : ((current && current[f.key]) || '');
+  });
+  return extra;
+}
+
+function dashWriteExtra_(book, row, extra) {
+  var values = book.sheet.getDataRange().getValues();
+  var cols = dashDetectColumns_(values);
+  DASH_EXTRA_FIELDS.forEach(function (f) {
+    book.sheet.getRange(row, cols.extra[f.key] + 1).setValue(extra[f.key]);
+  });
+}
+
+function actionDashAddUniversity_(actor, body) {
+  if (!isOwner_(actor)) return dashDeny_();
+  var name = String(body.name || '').trim();
+  if (!name) return { ok: false, error: 'invalid', message: 'اسم الجامعة مطلوب.' };
+  var department = String(body.department || body.type || '').trim();
+  try {
+    var book = openRepsSheet_();
+    var unis = dashBuildUniversities_(book);
+    if (unis.some(function (u) {
+      return u.name === name && u.department === department;
+    })) {
+      return { ok: false, error: 'duplicate', message: 'الجامعة دي موجودة في الشيت أصلاً.' };
+    }
+    var values = book.sheet.getDataRange().getValues();
+    var cols = dashDetectColumns_(values);
+    var maxIndex = 0;
+    unis.forEach(function (u) {
+      var n = parseInt(dashCellText_(values[u.row - 1][cols.index]), 10);
+      if (!isNaN(n) && n > maxIndex) maxIndex = n;
+    });
+    var row = [];
+    for (var c = 0; c < 34; c++) row.push('');
+    row[cols.index] = maxIndex + 1;
+    row[cols.university] = name;
+    row[cols.department] = department;
+    book.sheet.appendRow(row);
+    var check = dashFindUniversity_(book, '', name, department);
+    if (!check || check.cohorts.length !== 4) {
+      return { ok: false, error: 'verify_failed',
+        message: 'إضافة الجامعة ما اتأكدتش من الشيت. افتح الشيت واتأكد بنفسك.' };
+    }
+    var extra = dashExtraFromBody_(body, null);
+    if (DASH_EXTRA_FIELDS.some(function (f) { return !!extra[f.key]; })) {
+      dashWriteExtra_(book, check.row, extra);
+    }
+    audit_(actor.email, 'dashAddUniversity', name,
+      'جامعة جديدة' + (department ? ' — ' + department : ''));
+    return dashPayload_(book);
+  } catch (e) {
+    return dashSheetError_(e);
+  }
+}
+
+function actionDashUniversitySave_(actor, body) {
+  if (!isOwner_(actor)) return dashDeny_();
+  var oldName = String(body.oldName || '').trim();
+  var name = String(body.name || '').trim();
+  if (!name || (!oldName && !body.universityId)) {
+    return { ok: false, error: 'invalid', message: 'اسم الجامعة مطلوب.' };
+  }
+  var department = String(body.department != null ? body.department : (body.type || '')).trim();
+  try {
+    var book = openRepsSheet_();
+    var uni = dashFindUniversity_(book, String(body.universityId || ''), oldName,
+      String(body.oldDepartment || '').trim());
+    if (!uni) return { ok: false, error: 'not_found', message: 'الجامعة دي مش موجودة في الشيت.' };
+    var unis = dashBuildUniversities_(book);
+    if (unis.some(function (u) {
+      return u.id !== uni.id && u.name === name && u.department === department;
+    })) {
+      return { ok: false, error: 'duplicate', message: 'في جامعة تانية بنفس الاسم والقسم.' };
+    }
+    var values = book.sheet.getDataRange().getValues();
+    var cols = dashDetectColumns_(values);
+    book.sheet.getRange(uni.row, cols.university + 1).setValue(name);
+    book.sheet.getRange(uni.row, cols.department + 1).setValue(department);
+    var extra = dashExtraFromBody_(body, uni.extra);
+    dashWriteExtra_(book, uni.row, extra);
+    var check = dashFindUniversity_(book, uni.id, name, department);
+    if (!check || check.name !== name) {
+      return { ok: false, error: 'verify_failed',
+        message: 'تعديل الجامعة ما اتأكدش من الشيت. افتح الشيت واتأكد بنفسك.' };
+    }
+    audit_(actor.email, 'dashUniversitySave', name,
+      (name !== uni.name ? 'الاسم «' + uni.name + '» ← «' + name + '»، ' : '') +
+      (department ? 'القسم ' + department : 'من غير قسم') +
+      '، وحقول الكوادر والتارجت والحجز اتحدّثت من الداش بورد');
+    return dashPayload_(book);
+  } catch (e) {
+    return dashSheetError_(e);
+  }
+}
+
+
+/* ---------- تاب Eduneers Team ----------
+   مصدرها شيت «Copy of Eduneers Team 2027 (Responses)» تبويب
+   «Form Responses 1» (gid=272191151): ردود فورم المتقدمين، 14 عمود.
+   ده شيت متقدمين مش شيت الكوردينتور/الكوادر المشترك: مفيهوش دور ولا
+   حالة قبول، والجروب فيه «كنت في جروب ايه؟» أي الجروب السابق. */
+var DASH_TEAM_SHEET_ID = '1wgkzeJAwLmBzcp3jI4FW_bE0jve06CMHdj7iprNaX5w';
+var DASH_TEAM_TAB_GID = 272191151;
+var DASH_TEAM_TAB_NAME = 'Form Responses 1';
+var DASH_TEAM_FIELDS = ['timestamp', 'name', 'email', 'university', 'gradYear',
+  'photo', 'group', 'top10', 'rank', 'military', 'phone', 'volunteer',
+  'why', 'qualifications'];
+var DASH_TEAM_HEADERS = ['Timestamp', 'Name', 'Email', 'الجامعة', 'سنة التخرج',
+  'Kindly upload personal photo', 'كنت في جروب ايه؟',
+  'هل ترتيبك من ال ١٠ الاوائل علي الجروب علي الدبلومة كاملة؟',
+  'ترتيبك من 1 إلى 10 ', 'موقفك من التجنيد (للذكور)',
+  'Phone number (واتس اب)', 'هل انضميت الي احد الانشطة التطوعية في جامعتك؟',
+  'لماذا تريد الانضمام الي تيم الشركة؟',
+  'من وجهة نظرك ما هي مؤهلاتك الشخصية التي تميزك عن المرشحين الأخرين؟'];
+var DASH_TEAM_LABELS = { name: 'الاسم', email: 'الإيميل', university: 'الجامعة',
+  gradYear: 'سنة التخرج', photo: 'الصورة', group: 'الجروب السابق',
+  top10: 'من الأوائل', rank: 'الترتيب', military: 'التجنيد', phone: 'الموبايل',
+  volunteer: 'التطوع', why: 'سبب الانضمام', qualifications: 'المؤهلات' };
+
+function openTeamSheet_() {
+  var id = getSetting_('dashboardTeamSheetId') || DASH_TEAM_SHEET_ID;
+  var ss = SpreadsheetApp.openById(id);
+  var sheet = null;
+  if (ss.getSheets) {
+    var all = ss.getSheets();
+    for (var i = 0; i < all.length; i++) {
+      if (all[i].getSheetId && all[i].getSheetId() === DASH_TEAM_TAB_GID) sheet = all[i];
+    }
+  }
+  if (!sheet) sheet = ss.getSheetByName(DASH_TEAM_TAB_NAME);
+  if (!sheet) throw new Error('missing_team_tab');
+  var headers = sheet.getRange(1, 1, 1, DASH_TEAM_HEADERS.length).getValues()[0]
+    .map(function (h) { return String(h == null ? '' : h); });
+  if (headers[1] !== 'Name' || headers[10].indexOf('Phone') !== 0) {
+    throw new Error('team_headers_mismatch');
+  }
+  return sheet;
+}
+
+function dashTeamError_(err) {
+  var detail = err && err.message ? String(err.message) : '';
+  var account = dashBackendAccount_();
+  return {
+    ok: false, error: 'sheet_access',
+    message: 'مش قادر أوصل لشيت Eduneers Team من حساب الـBackend' +
+      (account ? ' (' + account + ')' : '') +
+      '. شارك الشيت بصلاحية Editor مع الحساب ده بالضبط، واتأكد إن تبويب ' +
+      '«Form Responses 1» موجود بنفس أعمدته.' +
+      (detail ? ' تفاصيل الخادم: ' + detail : '')
+  };
+}
+
+function dashTeamPeople_(sheet) {
+  var values = sheet.getDataRange().getValues();
+  var people = [];
+  for (var r = 1; r < values.length; r++) {
+    if (!values[r].join('')) continue;
+    var person = { row: r + 1 };
+    for (var c = 0; c < DASH_TEAM_FIELDS.length; c++) {
+      var v = values[r][c];
+      person[DASH_TEAM_FIELDS[c]] = v instanceof Date
+        ? v.toISOString() : String(v == null ? '' : v).trim();
+    }
+    people.push(person);
+  }
+  return people;
+}
+
+function dashTeamPayload_(sheet) {
+  return { ok: true, team: dashTeamPeople_(sheet) };
+}
+
+function actionDashTeam_(actor) {
+  if (!isOwner_(actor)) return dashDeny_();
+  try {
+    return dashTeamPayload_(openTeamSheet_());
+  } catch (e) {
+    return dashTeamError_(e);
+  }
+}
+
+/* صور المتقدمين: ملفات Drive بتاعة الفورم مش مشاركة «أي حد معاه
+   اللينك»، فالمتصفح ما يقدرش يعرضها مباشرة (بيتحول لصفحة دخول
+   Google). الحل: الخادم يجيب الصورة بحساب النشر اللي ليه أكسيس
+   ويرجعها data URI، من غير ما الصور تبقى عامة. للمالك بس،
+   ولازم الـfileId يكون موجود فعلاً في عمود صور الفورم. */
+function driveFileId_(url) {
+  var m = String(url || '').match(/[?&]id=([\w-]+)/) ||
+    String(url || '').match(/\/d\/([\w-]+)/);
+  return m ? m[1] : '';
+}
+
+function actionDashTeamPhoto_(actor, body) {
+  if (!isOwner_(actor)) return dashDeny_();
+  var fileId = String((body && body.fileId) || '').trim();
+  if (!/^[\w-]{10,}$/.test(fileId)) {
+    return { ok: false, error: 'bad_photo', message: 'لينك الصورة مش صالح.' };
+  }
+  try {
+    var cache = CacheService.getScriptCache();
+    var cached = cache.get('teamphoto_' + fileId);
+    if (cached) return { ok: true, dataUri: cached };
+
+    var sheet = openTeamSheet_();
+    var photos = sheet.getRange(2, 6, Math.max(sheet.getLastRow() - 1, 1), 1)
+      .getValues();
+    var known = false;
+    for (var i = 0; i < photos.length; i++) {
+      if (driveFileId_(photos[i][0]) === fileId) { known = true; break; }
+    }
+    if (!known) {
+      return { ok: false, error: 'photo_not_found',
+        message: 'الصورة دي مش من صور فورم Eduneers Team.' };
+    }
+
+    var file = DriveApp.getFileById(fileId);
+    var mime = file.getMimeType() || '';
+    if (mime.indexOf('image/') !== 0) {
+      return { ok: false, error: 'bad_photo',
+        message: 'الملف المرفوع مش صورة.' };
+    }
+    var blob = null;
+    try { blob = file.getThumbnail(); } catch (e) { blob = null; }
+    if (!blob) {
+      if (file.getSize() > 1500000) {
+        return { ok: false, error: 'photo_too_large',
+          message: 'الصورة كبيرة أوي للعرض المصغر.' };
+      }
+      blob = file.getBlob();
+    }
+    var dataUri = 'data:' + (blob.getContentType() || mime) + ';base64,' +
+      Utilities.base64Encode(blob.getBytes());
+    if (dataUri.length < 95000) {
+      try { cache.put('teamphoto_' + fileId, dataUri, 21600); } catch (e) {}
+    }
+    return { ok: true, dataUri: dataUri };
+  } catch (e) {
+    var account = dashBackendAccount_();
+    return { ok: false, error: 'photo_access',
+      message: 'مش قادر أوصل لملف الصورة من حساب الـBackend' +
+        (account ? ' (' + account + ')' : '') +
+        '. اتأكد إن مجلد صور الفورم مشارك مع الحساب ده.' };
+  }
+}
+
+function dashValidateTeam_(body) {
+  var v = { row: Number(body.row) || 0 };
+  DASH_TEAM_FIELDS.forEach(function (f) {
+    if (f !== 'timestamp') v[f] = String(body[f] == null ? '' : body[f]).trim();
+  });
+  v.group = v.group.toUpperCase();
+  if (!v.name) return { error: 'اسم المتقدم مطلوب.' };
+  if (v.group && !/^[A-Z]$/.test(v.group)) {
+    return { error: 'الجروب السابق حرف واحد من A لحد Z، أو سيبه فاضي.' };
+  }
+  if (v.email && !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(v.email)) {
+    return { error: 'الإيميل مش شكله إيميل صحيح.' };
+  }
+  if (v.phone && v.phone.replace(/\D/g, '').length < 7) {
+    return { error: 'رقم الموبايل قصير أوي، راجعه.' };
+  }
+  if (v.photo && !/^https?:\/\//.test(v.photo)) {
+    return { error: 'لينك الصورة لازم يبدأ بـ http.' };
+  }
+  return v;
+}
+
+function actionDashTeamSave_(actor, body) {
+  if (!isOwner_(actor)) return dashDeny_();
+  var v = dashValidateTeam_(body);
+  if (v.error) return { ok: false, error: 'invalid', message: v.error };
+  try {
+    var sheet = openTeamSheet_();
+    var before = null;
+    if (v.row > 1) {
+      before = dashTeamPeople_(sheet).filter(function (p) {
+        return p.row === v.row;
+      })[0] || null;
+      if (!before) {
+        return { ok: false, error: 'not_found',
+          message: 'المتقدم ده مش موجود في الشيت دلوقتي. حدّث الصفحة وحاول تاني.' };
+      }
+    }
+    var values = DASH_TEAM_FIELDS.map(function (f) {
+      if (f === 'timestamp') return before ? before.timestamp : new Date();
+      return v[f];
+    });
+    var row = before ? v.row : sheet.getDataRange().getValues().length + 1;
+    sheet.getRange(row, 1, 1, DASH_TEAM_FIELDS.length).setValues([values]);
+    var check = dashTeamPeople_(sheet).filter(function (p) {
+      return p.row === row;
+    })[0];
+    if (!check || check.name !== v.name) {
+      return { ok: false, error: 'verify_failed',
+        message: 'حفظ المتقدم ما اتأكدش من الشيت. افتح الشيت واتأكد بنفسك.' };
+    }
+    var changed = [];
+    if (before) {
+      Object.keys(DASH_TEAM_LABELS).forEach(function (f) {
+        if (String(before[f] || '') !== String(v[f] || '')) {
+          changed.push(f === 'phone'
+            ? 'الموبايل ' + dashMaskPhone_(before.phone) + ' ← ' + dashMaskPhone_(v.phone)
+            : DASH_TEAM_LABELS[f]);
+        }
+      });
+    }
+    audit_(actor.email, 'dashTeamSave', v.name,
+      before ? 'تعديل متقدم Eduneers Team' +
+          (changed.length ? ' — اتغيّر: ' + changed.join('، ') : ' — من غير تغيير')
+        : 'إضافة متقدم Eduneers Team' + (v.group ? ' من Group ' + v.group : ''));
+    return dashTeamPayload_(sheet);
+  } catch (e) {
+    return dashTeamError_(e);
+  }
+}
+
+function actionDashTeamDelete_(actor, body) {
+  if (!isOwner_(actor)) return dashDeny_();
+  var row = Number(body.row) || 0;
+  var confirmName = String(body.confirmName || '').trim();
+  try {
+    var sheet = openTeamSheet_();
+    var person = dashTeamPeople_(sheet).filter(function (p) {
+      return p.row === row;
+    })[0] || null;
+    if (!person) {
+      return { ok: false, error: 'not_found',
+        message: 'المتقدم ده مش موجود في الشيت دلوقتي. حدّث الصفحة وحاول تاني.' };
+    }
+    if (confirmName !== person.name) {
+      return { ok: false, error: 'confirm_mismatch',
+        message: 'للحذف اكتب اسم المتقدم بالظبط زي ما هو في الشيت.' };
+    }
+    var countBefore = dashTeamPeople_(sheet).length;
+    sheet.deleteRow(row);
+    if (dashTeamPeople_(sheet).length !== countBefore - 1) {
+      return { ok: false, error: 'verify_failed',
+        message: 'حذف المتقدم ما اتأكدش من الشيت. افتح الشيت واتأكد بنفسك.' };
+    }
+    audit_(actor.email, 'dashTeamDelete', person.name,
+      'حذف متقدم Eduneers Team' + (person.group ? ' من Group ' + person.group : ''));
+    return dashTeamPayload_(sheet);
+  } catch (e) {
+    return dashTeamError_(e);
+  }
+}
+
+/* ربط شيتات التابات اللي لسه ما وصلتش: حفظ اللينك بس، من غير ادعاء تفعيل. */
+function actionDashSetLink_(actor, body) {
+  if (!isOwner_(actor)) return dashDeny_();
+  var kind = String(body.kind || '').trim();
+  var letter = String(body.letter || '').trim().toUpperCase();
+  var url = String(body.url || '').trim();
+  if (kind !== 'trainee' && kind !== 'staff') {
+    return { ok: false, error: 'invalid', message: 'نوع الربط غير معروف.' };
+  }
+  if (kind === 'trainee' && GROUP_LETTERS.indexOf(letter) === -1) {
+    return { ok: false, error: 'invalid', message: 'اختار جروب من A لحد Z.' };
+  }
+  if (url && extractSheetId_(url) === null) {
+    return { ok: false, error: 'invalid', message: 'الصق رابط Google Sheets كامل، أو سيبه فاضي لفك الربط.' };
+  }
+  var key = kind === 'trainee' ? 'dashboardTraineeSheet' + letter : 'dashboardStaffSheet';
+  setSetting_(actor, key, url);
+  audit_(actor.email, 'dashSetLink',
+    kind === 'trainee' ? 'شيت متدربين Group ' + letter : 'شيت الكوردينتور والكوادر',
+    url ? 'اتربط لينك شيت (التفعيل يستنى شكل الأعمدة)' : 'اتفك ربط الشيت');
+  return { ok: true, links: dashLinks_() };
 }
