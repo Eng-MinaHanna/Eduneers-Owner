@@ -57,6 +57,34 @@ function toggleSharedTheme() {
   applySharedTheme(document.documentElement.dataset.theme === 'dark' ? 'light' : 'dark', true);
 }
 
+/* روابط Vercel في القائمة الجانبية حسب الدور (2026-12-28):
+   Cadre = الحضور بس، Coordinator = الدرجات + الحضور، وأدوار الإدارة
+   (Owner / CO-Founder / Team Manager / Cadre Manager) = الكل.
+   قبل معرفة الدور القسم مخفي تماماً، ونفس التاب دايماً (من غير target). */
+function applySidebarRole(role) {
+  var admin = ['Owner', 'CO-Founder', 'Team Manager', 'Cadre Manager'].indexOf(role) !== -1;
+  var allowed = admin
+    ? ['platform', 'dashboard', 'grades', 'attendance', 'owner', 'tools']
+    : role === 'Coordinator' ? ['grades', 'attendance']
+    : role === 'Cadre' ? ['attendance'] : [];
+  var section = document.getElementById('sideVercelSection');
+  if (section) {
+    section.hidden = allowed.length === 0;
+    section.querySelectorAll('[data-vercel-link]').forEach(function (a) {
+      a.hidden = allowed.indexOf(a.getAttribute('data-vercel-link')) === -1;
+      try { a.classList.toggle('side-current', new URL(a.href).hostname === location.hostname); } catch (e) {}
+    });
+  }
+  var sideAdmin = document.getElementById('sideAdminSection');
+  if (sideAdmin) sideAdmin.hidden = !admin;
+  var sideGrades = document.getElementById('sideGradesSection');
+  if (sideGrades) sideGrades.hidden = !(admin || role === 'Coordinator');
+  if (role) {
+    var sideAttendance = document.getElementById('sideAttendanceSection');
+    if (sideAttendance) sideAttendance.hidden = !(admin || role === 'Coordinator' || role === 'Cadre');
+  }
+}
+
 
 /* شريط تحميل حقيقي بالحالة لحد ما يظهر تم */
 let loadRaf = null, loadPct = 0, loadLast = 0, loadActive = 0, loadGen = 0, loadFailText = null;
@@ -211,6 +239,8 @@ function backendUrl() {
 }
 function show(view) {
   ["setupView", "loginView", "deniedView", "appView"].forEach((v) => { $(v).hidden = v !== view; });
+  // أقسام القائمة الجانبية + روابط Vercel حسب الدور (الكادر/الكوردينتور/الإدارة)
+  applySidebarRole(state.me ? state.me.role : null);
 }
 function openSetup(userTap) {
   $("backendUrlInput").value = backendUrl();
