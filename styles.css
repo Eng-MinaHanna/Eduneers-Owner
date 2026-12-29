@@ -1242,3 +1242,7 @@ footer{color:var(--pro-muted) !important;font-size:13px}
   *,*::before,*::after{animation:none !important;transition:none !important}
   .btn:active,.chip:active,.top-tab:active{transform:none !important}
 }
+
+/* login view: one calm centred card on every app */
+#loginView{max-width:440px !important;margin:6vh auto 0 !important;text-align:center}
+@media(max-width:820px){#loginView{margin-top:4vh !important}}
