@@ -60,29 +60,29 @@
 <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/css/bootstrap.rtl.min.css" rel="stylesheet">
 <link rel="manifest" href="manifest.json">
 <meta name="theme-color" content="#6d28d9">
-<link rel="stylesheet" href="styles.css?v=43">
+<link rel="stylesheet" href="styles.css?v=44">
 <script>/* pre-paint theme (audit C): no light flash, one default (dark) everywhere */
 (function(){var t=null;try{t=localStorage.getItem('eduneers_theme')||localStorage.getItem('eduneers_owner_theme')||localStorage.getItem('gk-theme')}catch(e){}
 if(t!=='light'&&t!=='dark')t='dark';document.documentElement.dataset.theme=t;
 document.documentElement.setAttribute('data-bs-theme',t);
-document.documentElement.style.background=t==='light'?'#f4f6fb':'#0c1118'})()</script>
+document.documentElement.style.background=t==='light'?'#f6f7f9':'#0e1116'})()</script>
 
 <script src="https://accounts.google.com/gsi/client" async defer></script>
-<script src="config.js?v=43"></script>
+<script src="config.js?v=44"></script>
 </head>
 <body>
 <script>(function(){var d=document.documentElement.dataset.theme==='dark';
 document.body.classList.toggle('dark',d);document.body.classList.toggle('dark-mode',d)})()</script>
 <header class="topbar">
   <div class="brand">
-    <div class="logo" aria-hidden="true">👑</div>
+    <div class="logo" aria-hidden="true">E</div>
     <div>
-      <h1>داشبورد المالك <span class="badge text-bg-primary">v2</span></h1>
+      <h1>داشبورد المالك <span class="badge text-bg-primary">v44</span></h1>
       <p>Eduneers — المستخدمين والأدوار والجروبات</p>
     </div>
   </div>
       <div class="tabs" role="tablist">
-        <button id="tabMonitor" class="tab active" type="button">📈 لوحة المتابعة</button>
+        <button id="tabMonitor" class="tab active" type="button">لوحة المتابعة</button>
         <button id="tabUsers" class="tab" type="button">المستخدمين</button>
         <button id="tabGroups" class="tab" type="button">الجروبات A-Z</button>
         <button id="tabAudit" class="tab" type="button" hidden>سجل التعديلات</button>
@@ -90,8 +90,8 @@ document.body.classList.toggle('dark',d);document.body.classList.toggle('dark-mo
   <div class="top-actions">
     <span id="userBadge" class="user-badge" hidden></span>
     <button id="menuBtn" class="btn ghost" type="button" aria-label="فتح القائمة">☰</button>
-    <button id="settingsBtn" class="btn ghost" type="button" title="إعدادات الـBackend">⚙️</button>
-    <button id="themeBtn" class="btn ghost" type="button" title="تبديل المظهر" aria-label="تبديل المظهر">🌙</button>
+    <button id="settingsBtn" class="btn ghost" type="button" title="إعدادات الـBackend" aria-label="إعدادات الـBackend">⚙</button>
+    <button id="themeBtn" class="btn ghost" type="button" title="تبديل المظهر" aria-label="تبديل المظهر">☾</button>
     <button id="logoutBtn" class="btn ghost" type="button" hidden aria-label="تسجيل الخروج" title="تسجيل الخروج">خروج</button>
   </div>
 </header>
@@ -101,33 +101,33 @@ document.body.classList.toggle('dark',d);document.body.classList.toggle('dark-mo
   <button id="sidebarClose" class="close-btn" type="button" aria-label="إغلاق القائمة">×</button>
   <div class="side-head"><div class="side-title">Eduneers System</div></div>
   <div class="side-section" id="sideAttendanceSection" style="--sec:#00d2ff">
-    <div class="side-section-title">📷 قسم الحضور</div>
-    <a href="https://eng-minahanna.github.io/Eduneers-Attendance/"><span>📷</span> مسح الـ QR والتسجيل اليدوي</a>
-    <a href="https://eng-minahanna.github.io/Eduneers-Attendance/"><span>📋</span> تسجيل حضور شامل ولوحة الحضور</a>
+    <div class="side-section-title">قسم الحضور</div>
+    <a href="https://eng-minahanna.github.io/Eduneers-Attendance/">مسح الـ QR والتسجيل اليدوي</a>
+    <a href="https://eng-minahanna.github.io/Eduneers-Attendance/">تسجيل حضور شامل ولوحة الحضور</a>
   </div>
   <div class="side-section" id="sideGradesSection" style="--sec:#c084fc" hidden>
-    <div class="side-section-title">🎯 قسم الدرجات والتقييم</div>
-    <a href="https://eng-minahanna.github.io/Eduneers-Grades/"><span>📊</span> لوحة درجات الطلاب</a>
-    <a href="https://eng-minahanna.github.io/Eduneers-Grades/"><span>🏆</span> المتميزين والمتابعة</a>
-    <a href="https://eng-minahanna.github.io/Eduneers-Grades/#tools"><span>🧰</span> الأدوات الجماعية والإعلانات</a>
-    <a href="https://eng-minahanna.github.io/Eduneers-Grades/#tools"><span>🎓</span> الشهادات والمقارنة</a>
+    <div class="side-section-title">قسم الدرجات والتقييم</div>
+    <a href="https://eng-minahanna.github.io/Eduneers-Grades/">لوحة درجات الطلاب</a>
+    <a href="https://eng-minahanna.github.io/Eduneers-Grades/">المتميزين والمتابعة</a>
+    <a href="https://eng-minahanna.github.io/Eduneers-Grades/#tools">الأدوات الجماعية والإعلانات</a>
+    <a href="https://eng-minahanna.github.io/Eduneers-Grades/#tools">الشهادات والمقارنة</a>
   </div>
   <div class="side-section" id="sideAdminSection" style="--sec:#f5b041" hidden>
-    <div class="side-section-title">⚙️ الإدارة العليا</div>
-    <a href="https://eng-minahanna.github.io/Eduneers-Owner/"><span>👑</span> داشبورد المالك</a>
-    <a href="https://eng-minahanna.github.io/Eduneers-Owner/"><span>👥</span> إدارة المستخدمين والجروبات</a>
+    <div class="side-section-title">الإدارة العليا</div>
+    <a href="https://eng-minahanna.github.io/Eduneers-Owner/">داشبورد المالك</a>
+    <a href="https://eng-minahanna.github.io/Eduneers-Owner/">إدارة المستخدمين والجروبات</a>
   </div>
   <!-- روابط Vercel حسب الدور (app.js): الكادر حضور بس، الكوردينتور درجات+حضور، الإدارة الكل -->
   <div class="side-section side-vercel" id="sideVercelSection" style="--sec:#4ade80" hidden>
-    <div class="side-section-title">▲ روابط Vercel</div>
-    <a data-vercel-link="platform" href="https://eduneers-platform-mina-hannas-projects.vercel.app" hidden><span>🧭</span> منصة Eduneers</a>
-    <a data-vercel-link="dashboard" href="https://eduneers-dashboard.vercel.app" hidden><span>📈</span> داشبورد Eduneers</a>
-    <a data-vercel-link="dashboard-react" href="https://eduneers-dashboard-react.vercel.app" hidden><span>⚛️</span> الداش بورد React على Vercel</a>
-    <a data-vercel-link="grades" href="https://eduneers-grades.vercel.app" hidden><span>📊</span> الدرجات على Vercel</a>
-    <a data-vercel-link="attendance" href="https://eduneers-attendance.vercel.app" hidden><span>✅</span> الحضور على Vercel</a>
-    <a data-vercel-link="owner" href="https://eduneers-owner.vercel.app" hidden><span>👑</span> المالك (Owner) على Vercel</a>
-    <a data-vercel-link="tools" href="https://eduneers-tools.vercel.app" hidden><span>🧰</span> الأدوات (Tools) على Vercel</a>
-    <a data-vercel-link="team-manager" href="https://team-manager-responsibilities.vercel.app" hidden><span>🗂️</span> Team Manager على Vercel</a>
+    <div class="side-section-title">روابط Vercel</div>
+    <a data-vercel-link="platform" href="https://eduneers-platform-mina-hannas-projects.vercel.app" hidden>منصة Eduneers</a>
+    <a data-vercel-link="dashboard" href="https://eduneers-dashboard.vercel.app" hidden>داشبورد Eduneers</a>
+    <a data-vercel-link="dashboard-react" href="https://eduneers-dashboard-react.vercel.app" hidden>الداش بورد React على Vercel</a>
+    <a data-vercel-link="grades" href="https://eduneers-grades.vercel.app" hidden>الدرجات على Vercel</a>
+    <a data-vercel-link="attendance" href="https://eduneers-attendance.vercel.app" hidden>الحضور على Vercel</a>
+    <a data-vercel-link="owner" href="https://eduneers-owner.vercel.app" hidden>المالك (Owner) على Vercel</a>
+    <a data-vercel-link="tools" href="https://eduneers-tools.vercel.app" hidden>الأدوات (Tools) على Vercel</a>
+    <a data-vercel-link="team-manager" href="https://team-manager-responsibilities.vercel.app" hidden>Team Manager على Vercel</a>
   </div>
 </aside>
 <div id="loadBar" class="load-bar" hidden>
@@ -137,23 +137,23 @@ document.body.classList.toggle('dark',d);document.body.classList.toggle('dark-mo
 <main>
   <!-- إعداد الـBackend أول مرة -->
   <section id="setupView" class="card center-card" hidden>
-    <div class="big-emoji" aria-hidden="true">🔌</div>
+    <div class="big-emoji" aria-hidden="true">E</div>
     <h2>وصّل الـBackend الأول</h2>
     <p>الصق رابط الـWeb App اللي طلعلك بعد نشر كود الـApps Script
        (شكله <span dir="ltr">https://script.google.com/macros/s/…/exec</span>).
-       الرابط هيتحفظ على الجهاز ده بس، وتقدر تغيّره بعدين من ⚙️.</p>
+       الرابط هيتحفظ على الجهاز ده بس، وتقدر تغيّره بعدين من .</p>
     <label class="field">
       <span>رابط الـBackend</span>
       <input id="backendUrlInput" type="url" dir="ltr" placeholder="https://script.google.com/macros/s/…/exec">
     </label>
     <button id="saveBackendBtn" class="btn primary big" type="button">حفظ ومتابعة</button>
-    <button id="setupBackBtn" class="btn big" type="button">↩️ رجوع</button>
+    <button id="setupBackBtn" class="btn big" type="button">رجوع</button>
     <p id="setupError" class="error" hidden></p>
   </section>
 
   <!-- تسجيل الدخول -->
   <section id="loginView" class="card center-card" hidden>
-    <div class="big-emoji" aria-hidden="true">👑</div>
+    <div class="big-emoji" aria-hidden="true">E</div>
     <h2>أهلاً بيك</h2>
     <p>سجّل دخول بحساب جوجل المسجل في المنظومة بدور إداري
        (Owner أو CO-Founder أو Team Manager أو Cadre Manager).</p>
@@ -164,7 +164,7 @@ document.body.classList.toggle('dark',d);document.body.classList.toggle('dark-mo
 
   <!-- رفض الدخول -->
   <section id="deniedView" class="card center-card" hidden>
-    <div class="big-emoji" aria-hidden="true">⛔</div>
+    <div class="big-emoji" aria-hidden="true">E</div>
     <h2>مش مسموح تدخل الداشبورد</h2>
     <p id="deniedText"></p>
     <button id="deniedLogoutBtn" class="btn primary" type="button">تسجيل دخول بحساب تاني</button>
@@ -191,8 +191,8 @@ document.body.classList.toggle('dark',d);document.body.classList.toggle('dark-mo
           <div id="taskFlags"></div>
           <h2 class="dash-title" style="margin-top:20px">روابط المنظومة</h2>
           <div class="setup-actions">
-            <a class="btn" href="https://eng-minahanna.github.io/Eduneers-Grades/">📊 موقع الدرجات</a>
-            <a class="btn" href="https://eng-minahanna.github.io/Eduneers-Attendance/">✅ موقع الحضور</a>
+            <a class="btn" href="https://eng-minahanna.github.io/Eduneers-Grades/">موقع الدرجات</a>
+            <a class="btn" href="https://eng-minahanna.github.io/Eduneers-Attendance/">موقع الحضور</a>
           </div>
         </div>
       </div>
@@ -220,7 +220,7 @@ document.body.classList.toggle('dark',d);document.body.classList.toggle('dark-mo
           <button id="toggleAddUser" class="btn small ghost" type="button">إظهار إضافة مستخدم</button>
         </div>
         <label class="search">
-          <span aria-hidden="true">🔍</span>
+          <span aria-hidden="true"></span>
           <input id="userSearch" type="search" placeholder="ابحث بالاسم أو الإيميل أو الدور…">
         </label>
 
@@ -264,9 +264,9 @@ document.body.classList.toggle('dark',d);document.body.classList.toggle('dark-mo
   <p id="loading" class="loading" hidden>جاري التحميل…</p>
 </main>
 
-<script src="app.js?v=43"></script>
+<script src="app.js?v=44"></script>
 <script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/js/bootstrap.bundle.min.js"></script>
 <script defer src="https://cdnjs.cloudflare.com/ajax/libs/gsap/3.12.5/gsap.min.js"></script>
-<script defer src="motion.js?v=43"></script>
+<script defer src="motion.js?v=44"></script>
 </body>
 </html>

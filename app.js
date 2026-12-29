@@ -44,7 +44,7 @@ function applySharedTheme(theme, save) {
     document.body.classList.toggle('dark-mode', dark);
   }
   var btn = document.getElementById('themeBtn');
-  if (btn) btn.textContent = dark ? '☀️' : '🌙';
+  if (btn) btn.textContent = dark ? '☀' : '☾';
   if (save) {
     try {
       localStorage.setItem('eduneers_theme', dark ? 'dark' : 'light');
