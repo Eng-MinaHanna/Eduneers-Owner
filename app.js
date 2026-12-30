@@ -293,6 +293,7 @@ function backendUrl() {
 }
 function show(view) {
   ["setupView", "loginView", "deniedView", "appView"].forEach((v) => { $(v).hidden = v !== view; });
+  $("mainTabs").hidden = view !== "appView";
   // أقسام القائمة الجانبية + روابط Vercel حسب الدور (الكادر/الكوردينتور/الإدارة)
   applySidebarRole(state.me ? state.me.role : null);
 }
@@ -551,6 +552,13 @@ function enterApp(opts = {}) {
   // نفس النتيجة على GitHub وVercel لنفس الحساب والدور.
   $("tabAudit").hidden = state.me.role !== "Owner";
   applySidebarRole(state.me.role);
+  /* آخر تاب محفوظ يرجع فوراً؛ السجل للمالك بس، وغيره يرجع للمتابعة */
+  try {
+    const savedTab = localStorage.getItem('eduneers_owner_tab');
+    if (savedTab && ['monitor', 'users', 'groups', 'audit'].includes(savedTab))
+      setTab(savedTab === 'audit' && state.me.role !== 'Owner' ? 'monitor' : savedTab, { restore: true });
+    else if (__backTab === 'audit' && state.me.role !== 'Owner') setTab('monitor', { restore: true });
+  } catch (e) {}
   if (!canWrite()) $("addUserForm").hidden = true;
   show("appView");
   buildAddFormOptions();
@@ -648,7 +656,9 @@ window.addEventListener('popstate', (e) => {
 __backReplace(__backTab, null); // seed initial entry; back here exits the site
 function setTab(which, opts) {
   if (['monitor', 'users', 'groups', 'audit'].indexOf(which) < 0) which = 'monitor';
+  if (which === 'audit' && state.me && state.me.role !== 'Owner') which = 'monitor';
   __backTabChange(which, opts);
+  __backShowSidebar(false);
   try { localStorage.setItem('eduneers_owner_tab', which); } catch (e) {}
   $("tabMonitor").classList.toggle("active", which === "monitor");
   $("monitorPane").hidden = which !== "monitor";
@@ -656,8 +666,10 @@ function setTab(which, opts) {
   $("tabUsers").classList.toggle("active", which === "users");
   $("tabGroups").classList.toggle("active", which === "groups");
   $("tabAudit").classList.toggle("active", which === "audit");
+  [["tabMonitor", "monitor"], ["tabUsers", "users"], ["tabGroups", "groups"], ["tabAudit", "audit"]]
+    .forEach(([id, key]) => $(id).setAttribute("aria-selected", key === which ? "true" : "false"));
   $("auditPane").hidden = which !== "audit";
-  if (which === "audit") loadAudit();
+  if (which === "audit" && state.me && state.me.role === "Owner") loadAudit();
   $("usersPane").hidden = which !== "users";
   $("groupsPane").hidden = which !== "groups";
 }

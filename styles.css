@@ -1246,3 +1246,48 @@ footer{color:var(--pro-muted) !important;font-size:13px}
 /* login view: one calm centred card on every app */
 #loginView{max-width:440px !important;margin:6vh auto 0 !important;text-align:center}
 @media(max-width:820px){#loginView{margin-top:4vh !important}}
+
+/* ===== Tabs below topbar, original-repo layout (2026-12-30) =====
+   Full-width card under the bar (not capsule, not fixed bottom):
+   equal flex tabs, SVG icon above short label, active filled with
+   the one primary, inactive muted, one row + horizontal scroll. */
+main .tabs-container{
+  position:static !important;inset:auto !important;transform:none !important;
+  display:flex !important;flex-wrap:nowrap !important;gap:5px !important;
+  width:100% !important;max-width:none !important;margin:0 0 14px !important;
+  padding:5px !important;overflow-x:auto !important;overflow-y:hidden;
+  -webkit-overflow-scrolling:touch;scrollbar-width:none;
+  background:var(--pro-surface) !important;border:1px solid var(--pro-border) !important;
+  border-radius:14px !important;box-shadow:var(--pro-shadow) !important;
+  backdrop-filter:none !important;-webkit-backdrop-filter:none !important;
+}
+main .tabs-container::-webkit-scrollbar{display:none}
+main .tabs-container[hidden]{display:none !important}
+main .tabs-container .tab{
+  flex:1 1 0 !important;min-width:75px !important;min-height:56px !important;
+  display:flex !important;flex-direction:column;align-items:center;justify-content:center;
+  gap:4px;padding:9px 5px !important;border:none !important;border-radius:10px !important;
+  background:transparent !important;color:var(--pro-muted) !important;
+  font-family:inherit;font-size:13.5px !important;font-weight:800 !important;
+  line-height:1.35;text-align:center;white-space:nowrap;cursor:pointer;box-shadow:none !important;
+}
+main .tabs-container .tab .tab-icon{width:23px;height:23px;flex:none;display:block}
+main .tabs-container .tab .tab-label{display:block}
+main .tabs-container .tab.active{
+  background:var(--pro-primary) !important;color:var(--pro-on-primary) !important;
+  box-shadow:none !important;
+}
+body.dark main .tabs-container .tab.active,body.dark-mode main .tabs-container .tab.active{
+  background:var(--pro-primary) !important;color:#fff !important;
+}
+@media(hover:hover) and (pointer:fine){
+  main .tabs-container .tab:not(.active):hover{background:var(--pro-surface-2) !important;color:var(--pro-text) !important}
+}
+@media(max-width:820px){
+  main{padding-bottom:40px !important}
+  main .tabs-container{gap:2px !important;margin-bottom:12px !important}
+  main .tabs-container .tab{min-width:55px !important;min-height:52px !important;
+    padding:8px 4px !important;font-size:12px !important;gap:3px}
+  main .tabs-container .tab .tab-icon{width:20px;height:20px}
+}
+@media(prefers-reduced-motion:reduce){main .tabs-container .tab{transition:none !important}}
