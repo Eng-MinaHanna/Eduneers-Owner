@@ -547,6 +547,10 @@ function enterApp(opts = {}) {
   $("logoutBtn").hidden = false;
   // الـCadre Manager يشوف ويتابع بس: مفيش إضافة ولا تعديل.
   $("toggleAddUser").hidden = !canWrite();
+  // التابات حسب الدور فوراً عند الدخول، مش مستنية تحميل البيانات:
+  // نفس النتيجة على GitHub وVercel لنفس الحساب والدور.
+  $("tabAudit").hidden = state.me.role !== "Owner";
+  applySidebarRole(state.me.role);
   if (!canWrite()) $("addUserForm").hidden = true;
   show("appView");
   buildAddFormOptions();
