@@ -579,16 +579,26 @@ async function loadAll(userTap) {
   if (userTap === true) setLoading(true);
   showError("");
   try {
-    const [usersData, groupsData] = await Promise.all([api("listUsers", {}, { silent: true }), api("listGroups", {}, { silent: true })]);
+    // كل قائمة لوحدها: فشل واحدة ما يمسحش التانية ولا يخلي الشاشة فاضية.
+    const [usersRes, groupsRes] = await Promise.allSettled([
+      api("listUsers", {}, { silent: true }), api("listGroups", {}, { silent: true })]);
+    const failures = [];
+    if (usersRes.status === "fulfilled") state.users = usersRes.value.users;
+    else failures.push("المستخدمين: " + usersRes.reason.message);
+    if (groupsRes.status === "fulfilled") state.groups = groupsRes.value.groups;
+    else failures.push("الجروبات: " + groupsRes.reason.message);
+    const gone = [usersRes, groupsRes].find((r) =>
+      r.status === "rejected" && isAccountGone(r.reason));
+    if (gone) { forceOut(ACCOUNT_PROBLEM); return; }
+    if (failures.length === 2) throw new Error(failures.join(" · "));
     if (userTap === true) loadDone("تحديث البيانات");
-    state.users = usersData.users;
-    state.groups = groupsData.groups;
     saveCache();
     renderUsers();
     renderGroups();
     /* المتابعة هي التاب الافتراضي/المحفوظ وبتترسم قبل ما البيانات توصل،
        فلازم تترسم تاني هنا وإلا تفضل فاضية/قديمة لحد ما تدوسها من جديد. */
     renderMonitor();
+    if (failures.length) showError("جزء من البيانات ما وصلش — " + failures.join(" · ") + " (المعروض آخر نسخة محفوظة للجزء ده)");
   } catch (e) {
     if (userTap === true) loadFail("تحديث البيانات: " + e.message);
     if (isAccountGone(e)) { forceOut(ACCOUNT_PROBLEM); return; }
@@ -977,10 +987,21 @@ async function saveGroup(card) {
   const letter = card.dataset.letter;
   const sheetUrl = card.querySelector(".g-url").value.trim();
   const syncUrl = card.querySelector(".g-sync").value.trim();
+  if (sheetUrl && !/\/spreadsheets\/d\/[A-Za-z0-9_-]+/.test(sheetUrl) &&
+      !/^[A-Za-z0-9_-]{20,}$/.test(sheetUrl)) {
+    showError("رابط شيت Group " + letter + " مش رابط Google Sheets. الصق رابط الشيت الجماعي نفسه (فيه /spreadsheets/d/)، مش رابط فولدر ولا رابط مزامنة.");
+    return;
+  }
+  if (syncUrl && !/^https:\/\/script\.google\.com\/macros\/s\/[\w-]+\/exec$/.test(syncUrl)) {
+    showError("رابط مزامنة Group " + letter + " مش شكل Web App. لازم يبدأ بـ https://script.google.com/macros/s/ وينتهي بـ /exec.");
+    return;
+  }
   setLoading(true);
   try {
     await api("setGroupSheet", { letter, sheetUrl, syncUrl });
-    showOk(sheetUrl ? `تم ربط شيت Group ${letter} ✅` : `تم مسح رابط شيت Group ${letter}.`);
+    showOk(sheetUrl
+      ? `تم ربط شيت Group ${letter} ✅ — اتأكد إن حساب الباك إند له صلاحية Editor على الشيت، وإن الكوردينيتور مشارك عليه كمحرر، وإلا الدرجات والحضور مش هيوصلوا.`
+      : `تم مسح رابط شيت Group ${letter}.`);
     await loadAll();
   } catch (e) {
     showError(e.message);
